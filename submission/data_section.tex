@@ -1,0 +1,333 @@
+% =====================================================================
+% Chapter 3 -- Dataset Development
+% healthcare-accessibility-ml  |  Author: Kshitiz Reddy .M (A26MTAI0008)
+% Recreated 27 Nov 2026 from DATA_SOURCES.md and DATA_DICTIONARY.md.
+% Requires in the main preamble:
+%   \usepackage{booktabs,amsmath,tabularx,hyperref}
+% Include with \input{data_section} (uses \chapter; change to \section
+% if the report class has no chapters).
+% =====================================================================
+
+\chapter{Dataset Development}
+\label{ch:dataset}
+\setlength{\emergencystretch}{3em} % lets long \texttt{} file names wrap
+
+No ready-made dataset of district-level public health infrastructure in
+India exists in machine-readable form. We therefore built one from three
+public government sources: we extracted tables from scanned PDF reports,
+linked records across sources using official administrative codes, and
+re-aggregated them to stable geographic units so that per-capita rates are
+unbiased. This chapter describes the sources
+(\S\ref{sec:data-sources}), the extraction and integration pipeline
+(\S\ref{sec:data-pipeline}), the population decision that defines the
+unit of analysis (\S\ref{sec:data-units}), the final dataset and data
+dictionary (\S\ref{sec:data-final}), quality control
+(\S\ref{sec:data-quality}), and ethical considerations
+(\S\ref{sec:data-ethics}).
+
+% ---------------------------------------------------------------------
+\section{Data Sources}
+\label{sec:data-sources}
+
+\begin{table}[ht]
+\centering
+\caption{Source catalogue.}
+\label{tab:sources}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.3\linewidth} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{0.2\linewidth}@{}}
+\toprule
+Source & Content used & Role \\
+\midrule
+Rural Health Statistics (RHS) 2019-20, 2020-21, 2021-22, MoHFW
+  & Section II, ``District-wise Health Care Infrastructure'': functional
+    Sub Centres, PHCs, CHCs, Sub-Divisional and District Hospitals
+  & Facility counts (features) \\
+Local Government Directory (LGD), MoPR, via data.gov.in
+  & District list with Census-2011 district codes
+  & Join key \\
+Census of India 2011
+  & District population and rural/urban households
+  & Per-capita denominator; urban flag \\
+Harvard Dataverse 2020 district estimates \cite{wang2021pop}
+  & WorldPop-based modelled 2020 population (CC0)
+  & Sensitivity analysis only \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+RHS reports manpower (doctors, nurses, health workers) only at state level,
+so these variables would not be genuine district-level measurements, and we
+excluded them. We also reviewed the National Health Profile but did not
+adopt it, because its relevant indicators are not published as consistent
+district-level tables.
+
+% ---------------------------------------------------------------------
+\section{Extraction and Integration Pipeline}
+\label{sec:data-pipeline}
+
+\paragraph{Extraction.}
+We transcribed the RHS district tables from the PDFs, one of which is a
+scan without a text layer. This started with a five-state pilot (629
+district-year rows, 95.5\% population coverage) and was then extended to
+all states and UTs for the three reporting years. For every state-year, we
+checked the extracted rows against the report's own ``Total Districts''
+line. These checks found and fixed rows fused across page boundaries,
+wrapped names, duplicated page blocks, two missing Telangana values and
+one typo in Dadra \& Nagar Haveli. In each case, the state total was used
+to identify the correct value rather than guessing.
+
+\paragraph{Joining by code, not by name.}
+District names differ across RHS, LGD and the Census because of renamings
+(e.g.\ Gulbarga $\rightarrow$ Kalaburagi, Allahabad $\rightarrow$
+Prayagraj), spelling variants and reorganisation. The pipeline
+(\texttt{scripts/merge\_pipeline.py}) works as follows:
+(i) it normalises names;
+(ii) it tries an exact match within the same state;
+(iii) it applies an explicit, reviewed crosswalk;
+(iv) it takes the Census-2011 code from LGD and joins population on that
+code;
+(v) it writes every non-exact or unresolved record to a review file.
+
+\paragraph{Why automatic fuzzy matching was disabled.}
+Unreviewed fuzzy matching produced silent wrong joins. Faizabad matched
+Firozabad and Sant Ravidas Nagar matched Sant Kabir Nagar; both pairs are
+different districts. Kamrup~M and Kamrup~R both matched the same LGD
+district. Since high string similarity does not establish identity,
+fuzzy candidates are recorded for review but are never assigned a code.
+
+\begin{table}[ht]
+\centering
+\caption{Match classification of the district-level table
+(\texttt{national\_all\_years\_merged.csv}).}
+\label{tab:matches}
+\begin{tabular}{@{}lrl@{}}
+\toprule
+Match type & Rows & Meaning \\
+\midrule
+Exact     & 1{,}965 & Exact normalised name within state \\
+Crosswalk &   206 & Reviewed explicit mapping \\
+Fuzzy     &     0 & Never auto-accepted \\
+None      &     7 & Split/combined RHS rows, left unmatched \\
+\midrule
+Total     & 2{,}178 & 706 / 735 / 737 rows in the three years \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The seven unmatched rows (Warangal Rural/Urban, Aizawl East/West, Brihan
+Mumbai) report split or combined districts that cannot be assigned to one
+LGD district without an arbitrary choice. Section~\ref{sec:data-units}
+resolves them through district lineage.
+
+% ---------------------------------------------------------------------
+\section{Population Denominator and Unit of Analysis}
+\label{sec:data-units}
+
+At district level, only 1{,}915 of the 2{,}178 rows (87.9\%) had a
+population value. The 263 missing rows were \emph{not} missing at random:
+256 were districts created after 2011, concentrated in the North-East,
+Telangana and Chhattisgarh, and the other 7 were the unmatched rows above.
+A second, less visible bias affected the parent districts. After a split,
+each parent reported its post-split facilities but was still divided by
+its undivided 2011 population, which pushed its per-capita rate down by
+the factor $P_{\text{new}}/P_{2011}$. For example, Adilabad in 2021-22
+showed $126$ sub-centres for $2.74$M people ($4.6$ per 100k). Its
+re-aggregated unit has $455$ sub-centres for the same population
+($16.6$ per 100k). Dropping the rows without population would not have
+removed this bias.
+
+We therefore re-aggregated the data to \textbf{Census-2011 boundary
+units} (\texttt{scripts/\allowbreak reaggregate\_2011\_units.py}). A lineage table
+(\texttt{raw/lineage/\allowbreak district\_lineage.csv}, 102 rows with a confidence
+level) links each post-2011 district and each unmatched RHS row to its
+2011 parent code(s). Codes that share a child are merged into one unit
+with union-find. For unit $u$ in year $y$ and facility type $f$,
+\begin{equation}
+  c_{u,y}^{(f)} = \sum_{d \in u} c_{d,y}^{(f)}, \qquad
+  P_u = \sum_{d \in u} P_d^{2011}, \qquad
+  r_{u,y}^{(f)} = \frac{c_{u,y}^{(f)}}{P_u}\times 10^{5},
+\end{equation}
+where $d$ ranges over the RHS rows (for counts) or the Census-2011
+districts (for population) belonging to $u$. The script asserts that
+national facility totals are conserved for each year, that every unit has
+a population, and that each unit appears once per year. We checked the
+six medium-confidence lineage rows against LGD village-code blocks, which
+corrected one parent (Jangoan $\rightarrow$ Warangal only).
+
+The cost of this design is coarser spatial resolution in a few places.
+Twelve units combine several 2011 districts. The largest are NCT Delhi
+(all nine districts, because the 2012 reorganisation redrew every
+boundary) and a Telangana cluster of Karimnagar, Medak, Warangal and
+Khammam.
+
+\paragraph{Alternative denominator.}
+Census-2011 population is stale relative to 2019--22. We therefore mapped
+the Harvard 2020 modelled estimates to the same units
+(\texttt{scripts/add\_population\_2020.py}). 734 of 736 districts were
+mapped; the two left out are in PoK and have no RHS or LGD counterpart.
+We flagged 34 units whose implied 2011$\rightarrow$2020 growth falls
+outside $[0.90, 1.50]$ as implausible; these are most likely caused by
+the source's boundary files. This denominator is used \emph{only} for the
+robustness experiment in Chapter~5.
+
+% ---------------------------------------------------------------------
+\section{Final Dataset and Data Dictionary}
+\label{sec:data-final}
+
+\begin{table}[ht]
+\centering
+\caption{Dataset scale.}
+\label{tab:scale}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Item & Value \\
+\midrule
+Reporting years & 2019-20, 2020-21, 2021-22 \\
+Coverage & All 36 states/UTs \\
+District-year rows (source table) & 2{,}178 \\
+Census-2011 units & 618 \\
+Unit-years (modelling panel, balanced) & 1{,}854 \\
+Population coverage of the panel & 100\% \\
+Temporal pairs $t \rightarrow t+1$ & 1{,}236 \\
+Facility features per unit-year & 5 counts, 5 rates per 100k \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Abridged data dictionary of the modelling panel
+(\texttt{processed/national\_all\_years\_2011units.csv}); the full version is
+in the Appendix and in \texttt{DATA\_DICTIONARY.md}.}
+\label{tab:dictionary}
+\small
+\begin{tabularx}{\linewidth}{@{}l l >{\raggedright\arraybackslash}X@{}}
+\toprule
+Column & Type & Description \\
+\midrule
+\texttt{unit\_id}, \texttt{year} & str & Primary key; unit = \texttt{U} + lowest member 2011 code \\
+\texttt{population} & int & Census-2011 population, summed over member districts \\
+\texttt{rural\_hh\_share\_2011} & float & Rural $\div$ total households, 2011 \\
+\texttt{sub\_centres} \ldots\ \texttt{district\_hospital} & int & Five functional facility counts (RHS Section II) \\
+\texttt{*\_per\_100k} & float & Count $\div$ population $\times 10^5$ \\
+\texttt{n\_census\_districts}, \texttt{n\_rhs\_rows} & int & Unit composition (audit trail) \\
+\texttt{rows\_below\_max} & bool & Fewer RHS rows than in other years (child not yet reported) \\
+\texttt{is\_urban\_unit} & bool & \texttt{rural\_hh\_share\_2011} $< 0.10$ (10 units) \\
+\texttt{known\_anomaly} & bool & Documented source anomaly (8 unit-years) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Descriptive statistics of the per-capita features
+(1{,}854 unit-years, per 100k population).}
+\label{tab:describe}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Feature & Mean & Std & Median & Max \\
+\midrule
+Sub Centres              & 17.06 & 10.78 & 14.28 & 114.05 \\
+PHCs                     &  3.51 &  3.35 &  2.74 &  53.86 \\
+CHCs                     &  0.75 &  1.13 &  0.54 &  18.90 \\
+Sub-Divisional Hospitals &  0.13 &  0.24 &  0.06 &   3.10 \\
+District Hospitals       &  0.20 &  0.64 &  0.08 &  12.49 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All five rates are strongly right-skewed (Table~\ref{tab:describe}). The
+high maxima come from small hill and island units with very low
+populations. The target variable (\emph{underserved} in year $t+1$) is
+derived from these features by the D-HAI index described in
+Chapter~4. The dataset itself stores only the measured inputs.
+
+% ---------------------------------------------------------------------
+\section{Data Quality Control}
+\label{sec:data-quality}
+
+\paragraph{Reconciliation audit.}
+\texttt{scripts/audit\_rhs\_totals.py} reads every ``Total Districts''
+line in Section~II of the three reports and requires a state-year in the
+dataset with the same district count and the same five facility totals.
+The data contains 108 state-years (36 states/UTs $\times$ 3 years). All
+102 that have a total line reconcile exactly. The remaining 6
+(Chandigarh and Lakshadweep, which are single-district UTs) have no total
+line to check against. The audit found that Sikkim had been missed in all
+three years, because its 2019-20 table breaks across pages. We
+transcribed the 12 rows, checked them against the Sikkim total line, and
+rebuilt all downstream files.
+
+\paragraph{Structural checks.}
+No duplicate \texttt{state + district + year} keys exist. Crosswalk
+promotion was tested against a saved baseline: it added or dropped no
+rows, introduced no duplicate LGD targets, and left population values
+unchanged. Codes are normalised before joining; a national audit found
+99 LGD/Census codes that differed only by leading zeros.
+
+\paragraph{Flags rather than deletion.}
+Questionable observations are flagged, not removed, so that each
+exclusion is an explicit and documented modelling decision:
+\begin{itemize}
+  \item \texttt{is\_urban\_unit}: 10 metro units (e.g.\ Mumbai, Kolkata,
+        Chennai, NCT Delhi), where RHS rural counts are near zero by
+        definition rather than because of under-provision.
+  \item \texttt{known\_anomaly}: 8 unit-years. Seven Jharkhand districts
+        in 2020-21 repeat another district's values from other years; a
+        fresh copy of the report confirmed this error is in the official
+        source and was not introduced by extraction. Tuensang in 2019-20
+        reports 38 sub-centres against 55--56 in later years.
+  \item \texttt{pop2020\_plausible}: 34 units whose 2020 estimate is
+        likely misallocated by the source.
+\end{itemize}
+
+\paragraph{Separation of raw and processed data.}
+Source files are kept unchanged in \texttt{raw/}, and every derived table
+is in \texttt{processed/}. The RHS PDFs are not committed because of
+their size. The README gives their source and MD5 checksums, so the exact
+inputs can be verified.
+
+\paragraph{Remaining limitations.}
+RHS covers rural public infrastructure only, and it records whether
+facilities exist and are functional, not their quality or staffing.
+Census-2011 population is stale. Some areas (Delhi, Telangana, parts of
+Gujarat) are analysed at coarser resolution than current districts.
+
+% ---------------------------------------------------------------------
+\section{Ethical Considerations}
+\label{sec:data-ethics}
+
+The dataset is built only from publicly available, aggregate government
+and research statistics: the RHS reports, the LGD and Census of India
+2011, and the CC0-licensed Harvard Dataverse estimates
+\cite{wang2021pop}. It contains no data about individuals, so it involves
+no human subjects, consent requirements or personally identifiable
+information. The smallest unit is a district or a cluster of districts.
+All sources are cited, and every transformation of the published figures
+is documented and reproducible from the scripts.
+
+We did not alter published government figures. Where the source itself
+is inconsistent, as with Jharkhand 2020-21, the values are kept and
+flagged rather than ``corrected'' without evidence. Similarly, ambiguous
+district matches are left unmatched rather than guessed. The data
+contains no synthetic or imputed observations; the only modelled quantity
+is the 2020 population, which is kept separate and used for sensitivity
+analysis only.
+
+Finally, the labels identify \emph{infrastructure} gaps, not population
+health outcomes. A unit labelled ``underserved'' has few functional
+public rural facilities per capita relative to other units; this does
+not measure the health of its residents or the quality of its care.
+Because results could inform resource allocation, they should be read as
+a screening signal to prioritise further investigation, not as a verdict
+on any district.
+
+% ---------------------------------------------------------------------
+% Add to the bibliography:
+% @misc{wang2021pop,
+%   author = {Wang, W. and Kim, R. and Subramanian, S. V.},
+%   title  = {Population Estimates for Districts and Parliamentary
+%             Constituencies in India, 2020},
+%   year   = {2021}, publisher = {Harvard Dataverse},
+%   doi    = {10.7910/DVN/RXYJR6} }
+% Also cite MoHFW RHS 2019-20/2020-21/2021-22, LGD (MoPR) and Census 2011.

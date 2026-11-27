@@ -21,14 +21,14 @@ Identification in India — M.Tech Advanced Machine Learning course project.
 | `processed/unit_membership.csv` | 640 | Unit → member Census-2011 districts. |
 
 - **Why units instead of districts:** districts created after 2011 have no 2011 population, and their parent districts' per-capita values are biased downward. Re-aggregating to 2011 boundaries fixes both problems. See `DATA_SOURCES.md` §11.
-- **Validation:** `scripts/audit_rhs_totals.py` reconciles every multi-district state-year against the RHS report's own "Total Districts" line. All 102 match (§14).
+- **Validation:** `scripts/audit_rhs_totals.py` reconciles every multi-district state-year against the RHS report's own "Total Districts" line. The data has 108 state-years (36 states/UTs × 3 years). All 102 that have a total line match; the other 6 are Chandigarh and Lakshadweep, single-district UTs with no total line to check (§14).
 - **Flags:**
   - `is_urban_unit`: 10 metro units where RHS rural counts are about 0 by definition.
   - `known_anomaly`: 8 unit-years with documented source anomalies.
   - `pop2020_plausible`: 34 units whose 2020 estimates are likely misallocated by the source's boundary files.
 
   Flags mark rows; nothing is dropped (§12–13).
-- The older district-level files `processed/national_t_to_tplus1.csv` (1,267 pairs) and the copies of `national_all_years_merged.csv` at the repo root and in `clean_dataset/` are **superseded**. Use the `*_2011units.csv` files.
+- The older district-level pairs file `processed/national_t_to_tplus1.csv` (1,267 pairs) has been removed; use `processed/national_t_to_tplus1_2011units.csv`. The copies of `national_all_years_merged.csv` at the repo root and in `clean_dataset/` are **superseded** (no Sikkim) and will be removed once `ML_APP.py` reads `processed/`.
 
 ### Modelling: national results complete (owner: Yashovardhan, PR #9)
 

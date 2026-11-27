@@ -1,19 +1,22 @@
+# Versions pinned to the ai_env environment used for the project (27 Nov 2026).
+
 # Data pipeline (scripts/)
-pandas>=2.0
-numpy>=1.24
-openpyxl>=3.1          # reads raw/population/harvard_2020_district_population.xlsx
+pandas==3.0.5
+numpy==2.4.6
+openpyxl==3.1.5       # reads raw/population/harvard_2020_district_population.xlsx
 # System dependency for scripts/audit_rhs_totals.py: pdftotext (poppler-utils)
 #   Windows: conda install -c conda-forge poppler | Ubuntu: apt install poppler-utils | macOS: brew install poppler
 
 # Modelling & explainability (notebooks/d_hai_v1.ipynb)
-scikit-learn>=1.3
-joblib>=1.3            # saves/loads models/random_forest.joblib
-matplotlib>=3.7
-shap>=0.44
+scikit-learn==1.9.0
+joblib==1.5.3            # saves/loads models/random_forest.joblib
+matplotlib==3.11.1
+shap==0.51.0
 
 # Dashboard (ML_APP.py)
-streamlit
-plotly
+streamlit==1.60.0
+plotly==6.9.0
+seaborn==0.13.2         # used by visualizations_&_EDA/eda_pilot.ipynb
 
 # Notebooks
 jupyter
