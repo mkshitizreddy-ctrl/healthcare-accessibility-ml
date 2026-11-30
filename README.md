@@ -38,19 +38,25 @@ Identification in India — M.Tech Advanced Machine Learning course project.
 - Train: 2019-20 → 2020-21 (600 units)
 - Test: 2020-21 → 2021-22 (601 units, 142 underserved)
 
-Hyperparameters were tuned by cross-validation on the training period only (`results/national_best_parameters.json`).
+Five model families are compared: logistic regression (linear), decision tree, random forest and gradient boosting (`HistGradientBoostingClassifier`) as tree models/ensembles, and an MLP (neural network). Each is tuned with `GridSearchCV` (5-fold stratified CV, average-precision scoring, 10–72 combinations) on the training period only (`results/national_best_parameters.json`, `results/advanced_best_parameters.json`).
 
-| Model (test set) | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC |
-|---|---:|---:|---:|---:|---:|---:|
-| Random Forest | 0.972 | 0.925 | 0.958 | 0.941 | 0.992 | 0.971 |
-| Logistic Regression | 0.962 | 0.922 | 0.915 | 0.919 | 0.990 | 0.963 |
-| Decision Tree | 0.948 | 0.849 | 0.951 | 0.897 | 0.976 | 0.918 |
-| Persistence baseline (label at t) | 0.972 | 0.931 | 0.951 | 0.941 | 0.964 | 0.897 |
+| Model (test set) | CV PR-AUC (mean ± std) | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Random Forest | 0.965 ± 0.005 | 0.972 | 0.925 | 0.958 | 0.941 | 0.992 | 0.971 |
+| Gradient Boosting | 0.969 ± 0.011 | 0.973 | 0.938 | 0.951 | 0.944 | 0.991 | 0.965 |
+| Logistic Regression | 0.975 ± 0.018 | 0.962 | 0.922 | 0.915 | 0.919 | 0.990 | 0.963 |
+| MLP | 0.977 ± 0.013 | 0.960 | 0.961 | 0.866 | 0.911 | 0.989 | 0.962 |
+| Decision Tree | 0.898 ± 0.016 | 0.948 | 0.849 | 0.951 | 0.897 | 0.976 | 0.918 |
+| Persistence (label at t) | – | 0.972 | 0.931 | 0.951 | 0.941 | 0.964 | 0.897 |
+| Persistence (D-HAI score at t, for ranking) | – | 0.972 | 0.931 | 0.951 | 0.941 | 0.990 | 0.965 |
+
+Sources: `results/advanced_model_comparison.csv` (LR/DT/RF reproduce `national_model_comparison.csv` exactly) and `results/significance_*.csv`.
 
 **How to read this.**
-- **Labels:** Random Forest **matches** the persistence baseline when predicting the labels themselves (F1 0.9412 vs 0.9408).
-- **Ranking:** it is clearly better at ranking units by risk (ROC-AUC 0.992 vs 0.964, PR-AUC 0.971 vs 0.897). The persistence baseline only produces 0/1 scores, so its ROC-AUC and PR-AUC have a single operating point and limited resolution. The gap partly reflects that RF outputs a continuous probability.
-- **Why the labels are so persistent:** population is fixed at Census 2011, so year-to-year changes in the features come only from facility counts, which change little. The model's main added value is the probability ranking, not the hard labels.
+- **No model is significantly better than persistence.** Tested on the 601 test units with exact McNemar tests (Holm-corrected) and paired bootstrap 95% CIs (5,000 resamples), `scripts/significance_tests.py`.
+- **Labels:** persistence makes 17 errors. RF makes 17 (McNemar p = 1.00) and GB makes 16 (p = 1.00), which are genuine ties. LR (23) and MLP (24) are worse but not significantly. The decision tree (31) is significantly worse (Holm p = 0.013).
+- **Ranking:** the earlier "RF ranks better (ROC-AUC 0.992 vs 0.964)" comparison scored persistence with its 0/1 label, which cannot rank. Ranking units by last year's D-HAI score instead gives persistence ROC-AUC 0.990 / PR-AUC 0.965. RF minus this baseline is +0.002 ROC-AUC (95% CI −0.002 to +0.006) and +0.006 PR-AUC (−0.009 to +0.025). GB, LR and MLP are also within noise; only the decision tree is significantly worse.
+- **Why the labels are so persistent:** population is fixed at Census 2011, so year-to-year changes in the features come only from facility counts, which change little. One-year-ahead prediction therefore adds no measurable value over "same as last year"; this is a property of the data, not a modelling failure.
 
 **Explainability and robustness**
 - **SHAP (mean |SHAP|).** The most important feature is sub-centres per 100k (0.172), followed by PHCs (0.105), sub-divisional hospitals (0.071), CHCs (0.054) and district hospitals (0.019). Files: `results/shap_*`.
@@ -59,7 +65,7 @@ Hyperparameters were tuned by cross-validation on the training period only (`res
 - **Anomaly sensitivity.** Keeping the 8 anomalous unit-years changes F1 from 0.941 to 0.943 (`results/anomaly_sensitivity_results.csv`).
 - **Reproducibility.** `python reproduce_predictions.py` reloads `models/random_forest.joblib` and regenerates the test predictions.
 
-Pipeline scripts, in order: `national_dhai.py` → `validate_national_dhai.py` → `prepare_temporal_dataset.py` → `validate_temporal_split.py` → `train_temporal_models.py` → `evaluate_persistence_baseline.py` → `final_evaluation.py` → `shap_explainability.py` → `error_analysis.py` → `threshold_sensitivity.py` / `anomaly_sensitivity.py`.
+Pipeline scripts, in order: `national_dhai.py` → `validate_national_dhai.py` → `prepare_temporal_dataset.py` → `validate_temporal_split.py` → `train_temporal_models.py` → `evaluate_persistence_baseline.py` → `train_advanced_models.py` (adds GB + MLP, CV mean ± std for all five, ~3 min) → `significance_tests.py` (McNemar + bootstrap vs persistence, ~1 min) → `final_evaluation.py` → `shap_explainability.py` → `error_analysis.py` → `threshold_sensitivity.py` / `anomaly_sensitivity.py`.
 
 **Population robustness.** `scripts/population_sensitivity.py` reruns the Random Forest with the Harvard 2020 population in place of the Census 2011 figure, for all units and for the 573 test units whose 2020 population is plausible. F1 is 0.941 (2011) vs 0.915 (2020) for all units, and 0.932 vs 0.927 for plausible units. ROC-AUC stays at about 0.99 in every case, so the conclusions do not depend on which population is used (`results/population_sensitivity/`).
 
@@ -103,11 +109,13 @@ Check them with `certutil -hashfile <file> MD5` on Windows or `md5sum <file>` on
   per-year intermediate files are kept for history and auditing.
 - `scripts/` — pipeline code: `merge_pipeline.py` (RHS → LGD → Census join),
   `reaggregate_2011_units.py`, `add_population_2020.py`, `audit_rhs_totals.py`.
-  Modelling: `national_dhai.py`, `train_temporal_models.py`, `final_evaluation.py`,
+  Modelling: `national_dhai.py`, `train_temporal_models.py`, `train_advanced_models.py`,
+  `significance_tests.py`, `final_evaluation.py`,
   `shap_explainability.py` and related scripts (see Modelling above).
 - `notebooks/` — pilot (`d_hai_v1.ipynb`) and national
   (`national_dhai_analysis.ipynb`) analysis notebooks.
-- `models/` — trained model (`random_forest.joblib`).
+- `models/` — tuned models (`random_forest.joblib`, `logistic_regression.joblib`,
+  `decision_tree.joblib`, `gradient_boosting.joblib`, `mlp.joblib`).
 - `results/` — national evaluation tables, predictions, SHAP outputs and figures.
 - `DATA_SOURCES.md` — full source catalog, join methodology, crosswalk
   decisions, and known limitations/anomalies. Read this before touching

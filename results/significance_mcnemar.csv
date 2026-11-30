@@ -1,0 +1,6 @@
+Model,Model_errors,Persistence_errors,Model_right_persist_wrong,Model_wrong_persist_right,McNemar_exact_p,p_Holm,Significant_0.05
+Logistic Regression,23,17,1,7,0.0703125,0.28125,False
+Decision Tree,31,17,3,17,0.0025768280029296875,0.012884140014648438,True
+Random Forest,17,17,2,2,1.0,1.0,False
+Gradient Boosting,16,17,2,1,1.0,1.0,False
+MLP,24,17,6,13,0.1670684814453125,0.5012054443359375,False

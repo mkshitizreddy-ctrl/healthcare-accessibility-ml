@@ -54,12 +54,16 @@ _Percentages to be agreed by all three members before submission._
 - Set up the repository structure (15 Sep). I review and merge team pull requests (PRs #1–#9, including the modelling PRs) and keep raw and processed data separate, as the brief requires.
 - Git history: 37 of 48 commits on `main`, including 9 PR merges.
 
+### 2.8 Modelling additions (30 Nov)
+- Added gradient boosting and an MLP with the same grid-search and CV protocol, and reported CV mean ± std for all five models (`scripts/train_advanced_models.py`).
+- Added exact McNemar tests and paired bootstrap confidence intervals for every model against the persistence baseline (`scripts/significance_tests.py`). This showed that the earlier ranking advantage came from scoring persistence with a 0/1 label.
+
 ## 3. My understanding of the rest of the project
 
 - **Target:** the D-HAI is the equal-weighted mean of five min-max-normalised facility rates per 100k. Its parameters are fitted on 2019-20 only. A unit is *underserved* if its D-HAI is at or below the 2019-20 25th percentile (0.0312). Urban and anomaly rows are excluded, leaving 1,816 records.
 - **Task:** predict whether a unit is underserved in year t+1 from its five rates in year t. The train set is 2019-20 → 2020-21 (600 units) and the test set is 2020-21 → 2021-22 (601 units, 142 positives), a chronological split.
-- **Models:** logistic regression, decision tree and random forest, each tuned with `GridSearchCV` (5-fold stratified CV, average-precision scoring) on the training period only. They are compared with a persistence baseline (label at t).
-- **Main finding:** the random forest **matches** the persistence baseline on hard labels (F1 0.941 vs 0.941) but ranks risk better (ROC-AUC 0.992 vs 0.964, PR-AUC 0.971 vs 0.897). Labels are highly persistent because the denominator is fixed and facility counts change little. This follows directly from the dataset design.
+- **Models:** logistic regression, decision tree, random forest, gradient boosting and an MLP, each tuned with `GridSearchCV` (5-fold stratified CV, average-precision scoring) on the training period only. They are compared with a persistence baseline (last year's label, and last year's D-HAI score for ranking).
+- **Main finding:** no model is significantly better than persistence. On hard labels the random forest and gradient boosting tie with it (McNemar p = 1.00). Ranked by last year's D-HAI score, persistence reaches ROC-AUC 0.990, and every model's difference has a 95% bootstrap CI spanning zero. Labels are highly persistent because the denominator is fixed and facility counts change little. This follows directly from the dataset design.
 - **Interpretation and robustness:** in SHAP, sub-centres per 100k dominate. The model made 17 errors out of 601. Results are stable across 20th to 30th percentile thresholds, with or without the anomalous rows, and with a 2011 or 2020 population denominator.
 
 ## 4. Declaration
