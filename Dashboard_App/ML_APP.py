@@ -224,7 +224,10 @@ with tab_under:
     m[2].metric("Share underserved",
                 f"{len(under) / len(eligible):.1%}" if len(eligible) else "n/a")
 
-    if under.empty:
+    if eligible.empty:
+        st.info("Not assessed: no eligible units for this selection (urban units such as "
+                "Delhi and Chandigarh, and rows with source anomalies, have no D-HAI label).")
+    elif under.empty:
         st.info("No underserved units for this selection.")
     else:
         per_state = (under.groupby("state").size().rename("Underserved units")
@@ -261,7 +264,7 @@ with tab_data:
     )
     q = st.text_input("Search district")
     if q:
-        show = show[show["district"].str.contains(q, case=False, na=False)]
+        show = show[show["district"].str.contains(q, case=False, na=False, regex=False)]
     st.dataframe(show, width="stretch", height=500)
     st.download_button("Download filtered data (CSV)", show.to_csv(index=False).encode(),
                        "filtered_healthcare_data.csv", "text/csv")
