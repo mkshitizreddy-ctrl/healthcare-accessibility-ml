@@ -1,8 +1,10 @@
 """
 India Healthcare Facilities Dashboard
 Run:  streamlit run Dashboard_App/ML_APP.py   (or Dashboard_App/run_dashboard.bat)
-Reads: data/processed/national_all_years_merged.csv (the current pipeline output).
+Reads: data/processed/national_all_years_merged.csv (the current pipeline output),
+       data/processed/national_dhai_results.csv + national_dhai_metadata.json (D-HAI results).
 """
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -12,7 +14,10 @@ import streamlit as st
 # ---------------------------------------------------------------- STEP 1: config
 st.set_page_config(page_title="India Healthcare Facilities", layout="wide")
 
-CSV_PATH = Path(__file__).resolve().parent.parent / "data" / "processed" / "national_all_years_merged.csv"
+DATA_DIR = Path(__file__).resolve().parent.parent / "data" / "processed"
+CSV_PATH = DATA_DIR / "national_all_years_merged.csv"
+DHAI_PATH = DATA_DIR / "national_dhai_results.csv"
+DHAI_META_PATH = DATA_DIR / "national_dhai_metadata.json"
 
 # column name in CSV -> friendly label shown to users
 FACILITY_COLS = {
@@ -25,17 +30,21 @@ FACILITY_COLS = {
 
 
 # ---------------------------------------------------------------- STEP 2: load + clean
+def clean_state(s: pd.Series) -> pd.Series:
+    """Same state spelling everywhere (extra spaces, casing, 'And' vs '&')."""
+    s = s.astype(str).str.strip().str.title().str.replace(" And ", " & ", regex=False)
+    return s.replace(
+        {"The Dadra & Nagar Haveli & Daman & Diu": "Dadra & Nagar Haveli and Daman & Diu"}
+    )
+
+
 @st.cache_data
 def load_data() -> pd.DataFrame:
     df = pd.read_csv(CSV_PATH)
 
     # tidy text columns (extra spaces, inconsistent casing)
-    for c in ["state", "district"]:
-        df[c] = df[c].astype(str).str.strip()
-    df["state"] = df["state"].str.title().str.replace(" And ", " & ", regex=False)
-    df["state"] = df["state"].replace(
-        {"The Dadra & Nagar Haveli & Daman & Diu": "Dadra & Nagar Haveli and Daman & Diu"}
-    )
+    df["district"] = df["district"].astype(str).str.strip()
+    df["state"] = clean_state(df["state"])
 
     # one combined number for "how many facilities in total"
     cols = list(FACILITY_COLS)
@@ -48,7 +57,18 @@ def load_data() -> pd.DataFrame:
     return df
 
 
+@st.cache_data
+def load_dhai() -> tuple[pd.DataFrame, dict]:
+    """Existing D-HAI results (618 Census-2011 units x 3 years). No modelling here."""
+    r = pd.read_csv(DHAI_PATH)
+    r["state"] = clean_state(r["state"])
+    r["unit_name"] = r["unit_name"].astype(str).str.split().str.join(" ")
+    meta = json.loads(DHAI_META_PATH.read_text())
+    return r, meta
+
+
 df = load_data()
+dhai, dhai_meta = load_dhai()
 
 # ---------------------------------------------------------------- STEP 3: sidebar filters
 st.sidebar.header("Filters")
@@ -68,14 +88,18 @@ st.caption(
     "figures are indicative, and districts created after 2011 have no population."
 )
 
-tab_over, tab_state, tab_dist, tab_trend, tab_data = st.tabs(
-    ["Overview", "State comparison", "District drill-down", "Trends over years", "Data table"]
+tab_over, tab_state, tab_dist, tab_trend, tab_under, tab_data = st.tabs(
+    ["Overview", "State comparison", "District drill-down", "Trends over years",
+     "Underserved districts", "Data table"]
 )
 
 # ---------------------------------------------------------------- STEP 4: overview
 with tab_over:
     c = st.columns(6)
-    c[0].metric("Districts", f"{d['district'].nunique():,}")
+    # count state + district: same district name can exist in two states
+    # (e.g. Aurangabad in Bihar and Maharashtra), so district name alone undercounts
+    n_districts = len(d[["state", "district"]].drop_duplicates())
+    c[0].metric("Districts", f"{n_districts:,}")
     for col, (key, label) in zip(c[1:], FACILITY_COLS.items()):
         col.metric(label.split(" (")[0], f"{int(d[key].sum()):,}")
 
@@ -175,7 +199,60 @@ with tab_trend:
     st.caption("Note: a few districts appear/disappear between years (new districts, "
                "reorganisation), so small changes can come from boundaries, not real growth.")
 
-# ---------------------------------------------------------------- STEP 8: table + download
+# ---------------------------------------------------------------- STEP 8: underserved districts
+with tab_under:
+    thr = dhai_meta["threshold_value"]
+    st.markdown(
+        f"A unit is **underserved** when its D-HAI is at or below **{thr:.4f}**, the "
+        f"{dhai_meta['threshold_percentile']}th percentile (P25) of the "
+        f"{dhai_meta['baseline_year']} baseline, i.e. the bottom 25%. Units are the 618 "
+        "Census-2011 district units used in the report; urban units and rows with documented "
+        "source anomalies are excluded (no label)."
+    )
+
+    st.caption("Filter by year and state with the sidebar filters.")
+    u_year, u_states = year, picked_states
+    uy = dhai[dhai["year"] == u_year]
+    if u_states:
+        uy = uy[uy["state"].isin(u_states)]
+    eligible = uy[uy["underserved"].notna()]
+    under = eligible[eligible["underserved"] == 1]
+
+    m = st.columns(3)
+    m[0].metric("Underserved units", f"{len(under):,}")
+    m[1].metric("Eligible units", f"{len(eligible):,}")
+    m[2].metric("Share underserved",
+                f"{len(under) / len(eligible):.1%}" if len(eligible) else "n/a")
+
+    if under.empty:
+        st.info("No underserved units for this selection.")
+    else:
+        per_state = (under.groupby("state").size().rename("Underserved units")
+                     .sort_values(ascending=False).reset_index())
+        per_state = per_state.merge(
+            eligible.groupby("state").size().rename("Eligible units").reset_index(), on="state"
+        )
+        per_state["Share"] = per_state["Underserved units"] / per_state["Eligible units"]
+        fig = px.bar(per_state, x="state", y="Underserved units",
+                     hover_data={"Eligible units": True, "Share": ":.0%"},
+                     title=f"Underserved units per state ({u_year})",
+                     labels={"state": ""}, color_discrete_sequence=["#d62728"])
+        fig.update_layout(xaxis_tickangle=-60, height=500)
+        st.plotly_chart(fig, width="stretch")
+
+        table = (under[["year", "state", "unit_name", "rhs_districts", "D_HAI_national",
+                        "population"]]
+                 .sort_values("D_HAI_national")
+                 .rename(columns={"year": "Year", "state": "State", "unit_name": "Unit",
+                                  "rhs_districts": "RHS district(s)",
+                                  "D_HAI_national": "D-HAI", "population": "Population (2011)"}))
+        st.dataframe(table, width="stretch", height=450, hide_index=True,
+                     column_config={"D-HAI": st.column_config.NumberColumn(format="%.4f")})
+        st.download_button("Download underserved list (CSV)",
+                           table.to_csv(index=False).encode(),
+                           f"underserved_units_{u_year}.csv", "text/csv")
+
+# ---------------------------------------------------------------- STEP 9: table + download
 with tab_data:
     show = d.rename(columns=FACILITY_COLS).drop(
         columns=[c for c in d.columns if c.endswith("_per_lakh")] +
