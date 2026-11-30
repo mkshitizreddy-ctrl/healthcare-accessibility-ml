@@ -12,12 +12,12 @@
 
 | Student | Reg. No. | Responsibility | Contribution |
 |---|---|---|---|
-| Kshitiz Reddy .M | A26MTAI0008 | Dataset design, collection, extraction, integration, quality control and data documentation; repository maintenance and PR review | __%  |
-| Yashovardhan Kushwaha | A26MTAI0005 | D-HAI index construction, temporal ML task, model training and hyperparameter tuning, evaluation, SHAP and sensitivity analyses | __% |
-| M Pranit Kumar | A26MTAI0012 | Exploratory visualisation, dashboard (`ML_APP.py`), report write-up | __% |
+| Kshitiz Reddy .M | A26MTAI0008 | Dataset design, collection, extraction, integration, quality control and data documentation; repository maintenance and PR review | 33.3% |
+| Yashovardhan Kushwaha | A26MTAI0005 | D-HAI index construction, temporal ML task, model training and hyperparameter tuning, evaluation, SHAP and sensitivity analyses | 33.3% |
+| M Pranit Kumar | A26MTAI0012 | Exploratory visualisation, dashboard (`ML_APP.py`), report write-up | 33.3% |
 | | | **Total** | **100%** |
 
-_Percentages to be agreed by all three members before submission._
+_Equal split (one third each; 33.3% is rounded). Subject to confirmation by all three members before submission._
 
 ## 2. What I did
 
