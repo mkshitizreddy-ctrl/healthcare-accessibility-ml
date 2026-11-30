@@ -1,0 +1,45 @@
+\chapter{Conclusion and Future Work}
+\label{ch:conclusion}
+
+We built a national, audited, district-level dataset of public health
+infrastructure in India from scanned government reports: 618 Census-2011
+units over three years, with complete population coverage and every
+checkable state-year reconciled against the source. On top of it we
+defined a leakage-free accessibility index and a year-ahead prediction
+task, and compared five tuned model families against a persistence
+baseline with proper statistical tests.
+
+The answers to the research questions are:
+\begin{description}[leftmargin=1.2cm,style=nextline]
+  \item[RQ1] Yes. Facility rates in year $t$ predict underserved status in
+    $t+1$ with test ROC-AUC 0.976--0.992 and F1 up to 0.944.
+  \item[RQ2] No measurable added value. Random forest and gradient boosting
+    tie with persistence (McNemar $p = 1.00$), persistence ranked by last
+    year's \dhai{} reaches ROC-AUC 0.990, and no model's improvement has a
+    bootstrap interval that excludes zero. The decision tree is
+    significantly worse.
+  \item[RQ3] Sub-centre and PHC density drive the risk, largely reflecting
+    the structure of the index.
+  \item[RQ4] The conclusions hold across thresholds, source anomalies and
+    an alternative population denominator.
+\end{description}
+
+The main contribution is therefore the dataset and the honest evaluation,
+not a model. Machine learning will only add value on this problem once the
+inputs genuinely change over time. Future work, in order of expected
+value:
+\begin{enumerate}
+  \item \textbf{More years.} Adding later editions of the Ministry's annual
+        infrastructure statistics would give several transitions, allow rolling-origin
+        evaluation and provide enough label changes to learn from.
+  \item \textbf{Time-varying denominators.} Year-specific population
+        estimates on consistent boundaries would let the rates, and hence
+        the labels, move for reasons other than facility counts.
+  \item \textbf{Richer inputs.} Staffing, facility quality and travel time
+        (for example with floating-catchment measures \cite{luo2003}) would
+        move the index from availability towards access.
+  \item \textbf{Cheaper search.} Random search \cite{bergstra2012} or
+        Bayesian optimisation could replace grid search; given the results
+        in Section~\ref{sec:res-cost}, the benefit would be compute, not
+        accuracy.
+\end{enumerate}

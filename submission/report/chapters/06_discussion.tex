@@ -1,0 +1,93 @@
+\chapter{Discussion}
+\label{ch:discussion}
+
+\section{Why Persistence Is So Hard to Beat}
+
+The answer to RQ1 is yes, and the answer to RQ2 is no, and the two are
+connected. The models predict next year's status accurately because next
+year's status is almost the same as this year's: 584 of 601 test units
+keep their label. Last year's label is therefore close to a sufficient
+statistic for next year's, and the models, which see last year's rates,
+effectively learn to reproduce last year's \dhai{}.
+
+This persistence follows from the dataset design rather than from any
+modelling failure. The denominator of every rate is the Census-2011
+population, which is constant across years. Year-to-year change in the
+features can therefore come only from facility counts, and the number of
+functional sub-centres, PHCs and hospitals in a district changes very
+little within a year. With one training transition and one test
+transition, there are only 20 and 17 label changes to learn from and to
+predict, respectively. A model cannot learn the dynamics of change from 20
+examples, and the 17 changes in the test year are mostly units sitting
+within a few thousandths of the cut-off (Section~\ref{sec:res-errors}).
+
+The practical lesson is general: when the target is a deterministic
+function of the features and the features barely move, a temporal model
+must be compared with a persistence forecast that is allowed to rank. Our
+own first analysis scored persistence with its 0/1 label and concluded,
+wrongly, that the random forest ranked risk better
+(Section~\ref{sec:res-rq2}).
+
+\section{What the Models Are Still Useful For}
+
+The realistic use of this work is a \emph{ranked watch-list}: units sorted
+by their risk of being underserved next year, with attention on those near
+the cut-off. Persistence ranked by last year's \dhai{} already provides
+that list with ROC-AUC 0.990, and it is transparent, free to compute and
+easy to explain to a planner. In line with \citet{rudin2019}, we would
+recommend the index itself over an ensemble for this purpose. The tuned
+models remain useful as a check that nothing beyond the index is
+predictive in these five features, and as the framework into which
+genuinely time-varying inputs could later be added.
+
+SHAP (RQ3) adds a useful message even though it largely recovers the
+index: in this data, gaps in sub-centres and PHCs, the first tiers of
+rural primary care, drive which units are flagged. That agrees with the
+emphasis on primary-care shortfalls in the Indian literature
+\cite{mustafa2021,chakraborty2026}, but because the \dhai{} weights are
+equal by construction, it is a statement about where the variation lies,
+not a causal claim about what matters for health.
+
+\section{Robustness and Its Limits}
+
+The conclusions survive every change of data decision we tested (RQ4).
+Ranking quality stays near 0.99, and F1 moves only when the definition of
+the positive class changes (the 20th-percentile threshold) or when the
+input rates change (the 2020 denominator). The population experiment needs
+two qualifications. First, the drop in F1 on all units is associated with
+the 34 implausible 2020 mappings, but our comparison of two different
+samples cannot establish that those units cause it. Second, the 2020
+population is applied retrospectively to every year, including training,
+so the experiment tests sensitivity to the denominator, not a forecasting
+set-up that could be used in practice.
+
+\section{Limitations}
+
+\begin{itemize}
+  \item \textbf{Short panel.} Three reporting years give one training and
+        one test transition, so all test results come from a single year
+        and cannot show variation over time.
+  \item \textbf{Stale, fixed denominator.} Census 2011 is a decade old by
+        2019-22, and keeping it fixed is what makes the labels persistent.
+  \item \textbf{Availability only.} RHS records whether rural public
+        facilities exist and are functional, not their staffing, quality,
+        travel time or private-sector alternatives, all of which are part
+        of access \cite{penchansky1981,guagliardo2004}.
+  \item \textbf{Coarser units in places.} Twelve units combine several
+        2011 districts (for example all of NCT Delhi), and urban units are
+        excluded because RHS covers rural infrastructure.
+  \item \textbf{Index design.} Equal weights and a 25th-percentile cut-off
+        are transparent but arbitrary; the threshold is tested, the
+        weights are not.
+\end{itemize}
+
+\section{Ethical Considerations}
+
+The data is public, aggregate and contains no personal information
+(Section~\ref{sec:data-ethics}). The main risk lies in use: an
+``underserved'' flag could be read as a verdict on a district or used to
+move resources mechanically. The label measures infrastructure relative to
+other units, not the health of residents or the quality of care, so it
+should prompt further investigation rather than decide funding. Errors are
+also not evenly spread; they cluster in a few states near the cut-off,
+which is where human review matters most.

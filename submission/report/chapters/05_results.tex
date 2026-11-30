@@ -1,0 +1,330 @@
+\chapter{Results}
+\label{ch:results}
+
+All numbers in this chapter are read from files in \texttt{results/},
+named in each caption. The test set is the 2020-21 $\rightarrow$ 2021-22
+transition (601 units, 142 underserved).
+
+\section{Exploratory Analysis of the National Panel}
+\label{sec:res-eda}
+
+Figure~\ref{fig:dhai-dist} shows the \dhai{} distribution of the 1,816
+eligible unit-years. It is strongly right-skewed, like the underlying rates
+(Table~\ref{tab:describe}), and almost identical across the three years.
+The share of units below the baseline cut-off is 25.0\%, 24.1\% and 24.2\%
+in the three years. Underserved units are concentrated geographically
+(Figure~\ref{fig:state-share}): in 2021-22, 87\% of eligible units in Uttar
+Pradesh and 82\% in Bihar are underserved, against fewer than 10\% in
+Gujarat and Uttarakhand.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.82\linewidth]{dhai_distribution.png}
+\caption{\dhai{} distribution by year for the 1,816 eligible unit-years,
+with the baseline 25th-percentile cut-off. National EDA computed by
+\texttt{submission/report/make\_report\_figures.py} from
+\texttt{data/processed/national\_dhai\_results.csv}.}
+\label{fig:dhai-dist}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.72\linewidth]{underserved_share_by_state.png}
+\caption{Share of eligible units labelled underserved in 2021-22, for the
+26 states and UTs with at least five units.}
+\label{fig:state-share}
+\end{figure}
+
+The five rates are positively correlated in the primary-care tier
+(Spearman $\rho = 0.74$ between sub-centre and PHC rates, 0.59 between
+sub-centre and CHC rates) but almost unrelated to the sub-divisional
+hospital rate ($|\rho| \le 0.08$ with the three primary-care rates).
+
+The most important descriptive fact for modelling is how rarely the label
+changes (Table~\ref{tab:transitions}). In the training transition 580 of
+600 units keep their label, and in the test transition 584 of 601 do. Only
+17 test units change status: 7 become underserved and 10 stop being
+underserved.
+
+\begin{table}[ht]
+\centering
+\caption{Label transitions between consecutive years (eligible units).}
+\label{tab:transitions}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Transition & Units & $0\rightarrow0$ & $1\rightarrow1$ & $0\rightarrow1$ & $1\rightarrow0$ \\
+\midrule
+2019-20 $\rightarrow$ 2020-21 (train) & 600 & 444 & 136 & 9 & 11 \\
+2020-21 $\rightarrow$ 2021-22 (test)  & 601 & 449 & 135 & 7 & 10 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{RQ1: Predicting Next Year's Status}
+\label{sec:res-rq1}
+
+All five tuned models predict next year's status well
+(Table~\ref{tab:models}). Test ROC-AUC lies between 0.976 and 0.992, and
+four of the five models have F1 above 0.91. Gradient boosting has the best
+F1 (0.944) and random forest the best ROC-AUC and PR-AUC (0.992 and
+0.971).
+
+\begin{table}[ht]
+\centering
+\caption{Cross-validation and test performance
+(\texttt{results/advanced\_model\_comparison.csv},
+\texttt{results/significance\_mcnemar.csv}). CV PR-AUC is mean $\pm$ std
+over 5 folds of the training transition.}
+\label{tab:models}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcrrrrrrr@{}}
+\toprule
+Model & CV PR-AUC & Acc. & Prec. & Rec. & F1 & ROC-AUC & PR-AUC & Errors \\
+\midrule
+Gradient Boosting   & $0.969 \pm 0.011$ & 0.973 & 0.938 & 0.951 & \textbf{0.944} & 0.991 & 0.965 & 16 \\
+Random Forest       & $0.965 \pm 0.005$ & 0.972 & 0.925 & 0.958 & 0.941 & \textbf{0.992} & \textbf{0.971} & 17 \\
+Logistic Regression & $0.975 \pm 0.018$ & 0.962 & 0.922 & 0.915 & 0.919 & 0.990 & 0.963 & 23 \\
+MLP                 & $0.977 \pm 0.013$ & 0.960 & 0.961 & 0.866 & 0.911 & 0.989 & 0.962 & 24 \\
+Decision Tree       & $0.898 \pm 0.016$ & 0.948 & 0.849 & 0.951 & 0.897 & 0.976 & 0.918 & 31 \\
+\midrule
+Persistence (label)       & -- & 0.972 & 0.931 & 0.951 & 0.941 & 0.964 & 0.897 & 17 \\
+Persistence (\dhai{} at $t$) & -- & -- & -- & -- & -- & 0.990 & 0.965 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three observations matter for interpretation. First, the families differ
+little: logistic regression is within 0.002 ROC-AUC of the best ensemble,
+so the decision boundary is close to linear in these five features.
+Second, the best model in cross-validation (MLP, $0.977 \pm 0.013$) is not
+the best on the test set, and the CV standard deviations are as large as
+the gaps between models, so CV ranking alone should not be used to pick a
+winner. Third, most F1 differences come from where each model places its
+decision threshold: the MLP has the highest precision (0.961) but the
+lowest recall (0.866). Figure~\ref{fig:curves} shows the ROC and
+precision-recall curves.
+
+\begin{figure}[ht]
+\centering
+\begin{subfigure}{0.48\linewidth}
+  \includegraphics[width=\linewidth]{final_roc_curve.png}
+\end{subfigure}\hfill
+\begin{subfigure}{0.48\linewidth}
+  \includegraphics[width=\linewidth]{final_precision_recall_curve.png}
+\end{subfigure}
+\caption{ROC (left) and precision-recall (right) curves on the test set for
+the first three models. In these plots persistence is scored with its 0/1
+label, which cannot rank units; scored by last year's \dhai{} it reaches
+ROC-AUC 0.990 and PR-AUC 0.965 (Section~\ref{sec:res-rq2}).}
+\label{fig:curves}
+\end{figure}
+
+\section{RQ2: Added Value over Persistence}
+\label{sec:res-rq2}
+
+This is the central result: \textbf{no model is significantly better than
+persistence}, on hard labels or on ranking.
+
+\paragraph{Hard labels.} Persistence makes 17 errors on the test set.
+Table~\ref{tab:mcnemar} shows that the models disagree with it on very few
+units. Random forest and gradient boosting are genuine ties: random forest
+is right on 2 units where persistence is wrong and wrong on 2 where it is
+right. Logistic regression and the MLP make more errors than persistence,
+but the McNemar test does not find the difference significant. Only the
+decision tree is significantly worse (Holm $p = 0.013$).
+
+\begin{table}[ht]
+\centering
+\caption{Exact McNemar tests against persistence (label), Holm-corrected
+across five models (\texttt{results/significance\_mcnemar.csv}). $n_{01}$:
+model right, persistence wrong; $n_{10}$: the reverse.}
+\label{tab:mcnemar}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Model & Errors & $n_{01}$ & $n_{10}$ & Holm $p$ \\
+\midrule
+Gradient Boosting   & 16 & 2 & 1  & 1.00 \\
+Random Forest       & 17 & 2 & 2  & 1.00 \\
+Logistic Regression & 23 & 1 & 7  & 0.28 \\
+MLP                 & 24 & 6 & 13 & 0.50 \\
+Decision Tree       & 31 & 3 & 17 & \textbf{0.013} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Ranking and F1 differences.} Table~\ref{tab:bootstrap} gives
+paired bootstrap intervals for the difference between each model and
+persistence. For random forest, gradient boosting and the MLP every
+interval contains zero. Logistic regression ties on ranking but its F1 is
+significantly lower than persistence's by the bootstrap ($-0.022$, interval
+$[-0.044, -0.004]$), even though McNemar does not reject; the two tests
+measure different things, and neither shows a gain. The decision tree is
+significantly worse on all three metrics. Figure~\ref{fig:ci} shows every
+metric with its interval.
+
+\begin{table}[ht]
+\centering
+\caption{Paired bootstrap ($B = 5{,}000$) differences, model minus
+persistence, with 95\% percentile intervals
+(\texttt{results/significance\_bootstrap.csv}). F1 is against persistence
+as a label; ROC-AUC and PR-AUC are against persistence ranked by last
+year's \dhai{}. Bold: interval excludes zero.}
+\label{tab:bootstrap}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Model & $\Delta$F1 & $\Delta$ROC-AUC & $\Delta$PR-AUC \\
+\midrule
+Random Forest       & $+0.000$ $[-0.013, +0.014]$ & $+0.002$ $[-0.002, +0.006]$ & $+0.006$ $[-0.009, +0.025]$ \\
+Gradient Boosting   & $+0.003$ $[-0.007, +0.015]$ & $+0.001$ $[-0.002, +0.005]$ & $-0.000$ $[-0.023, +0.020]$ \\
+Logistic Regression & $\mathbf{-0.022}$ $[-0.044, -0.004]$ & $-0.000$ $[-0.002, +0.001]$ & $-0.002$ $[-0.007, +0.003]$ \\
+MLP                 & $-0.030$ $[-0.062, +0.000]$ & $-0.001$ $[-0.004, +0.001]$ & $-0.003$ $[-0.010, +0.002]$ \\
+Decision Tree       & $\mathbf{-0.044}$ $[-0.075, -0.016]$ & $\mathbf{-0.014}$ $[-0.025, -0.004]$ & $\mathbf{-0.048}$ $[-0.080, -0.021]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{model_comparison_ci.png}
+\caption{Test-set F1, ROC-AUC and PR-AUC with 95\% bootstrap intervals.
+The dashed line is persistence (F1: last year's label; ROC/PR-AUC: last
+year's \dhai{}).}
+\label{fig:ci}
+\end{figure}
+
+\paragraph{Why the earlier comparison was misleading.} Scored with its
+0/1 label, persistence has ROC-AUC 0.964, and every model appears to beat
+it by about 0.025 with intervals that exclude zero (for random forest,
+$+0.027$, $[+0.013, +0.044]$). That gain disappears once persistence is
+allowed to rank by last year's \dhai{}. A baseline must be given the same
+kind of output as the models it is compared with.
+
+\section{RQ3: Drivers of Risk}
+\label{sec:res-rq3}
+
+Primary care drives the predictions. Table~\ref{tab:shap} and
+Figure~\ref{fig:shap} show that sub-centre density has by far the largest
+mean $|\text{SHAP}|$ value (0.172), followed by PHCs (0.105). Low
+sub-centre density pushes a unit most strongly towards
+\emph{underserved}. District hospitals matter least (0.019).
+
+\begin{table}[ht]
+\centering
+\caption{Mean $|\text{SHAP}|$ for the random forest on the test set
+(\texttt{results/shap\_feature\_importance.csv}).}
+\label{tab:shap}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Feature (per 100k, year $t$) & Mean $|\text{SHAP}|$ \\
+\midrule
+Sub Centres              & 0.172 \\
+PHCs                     & 0.105 \\
+Sub-Divisional Hospitals & 0.071 \\
+CHCs                     & 0.054 \\
+District Hospitals       & 0.019 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.7\linewidth]{shap_summary_plot.png}
+\caption{SHAP beeswarm plot for the random forest on the test set. Each
+point is a unit; colour is the feature value and position is its effect on
+the predicted probability of being underserved.}
+\label{fig:shap}
+\end{figure}
+
+This ranking must be read with care. The \dhai{} weights the five
+normalised rates equally, so a feature that varies more across units after
+min-max scaling moves the index more. Sub-centres have by far the largest
+spread (standard deviation of the normalised rate 0.098 in 2020-21,
+against 0.052--0.076 for the other four). The model is largely recovering
+the structure of the index, which is expected, rather than discovering an
+external cause.
+
+\section{Error Analysis}
+\label{sec:res-errors}
+
+The random forest misclassifies 17 of the 601 test units: 11 false
+positives and 6 false negatives (\texttt{results/national\_misclassified\_units.csv}).
+The errors are concentrated at the decision boundary. The median distance
+of a misclassified unit's 2021-22 \dhai{} from the cut-off is 0.0012,
+against 0.0169 for all test units, and 12 of the 17 lie within 0.005 of
+the cut-off, compared with 104 of all 601. Six of the 11 false positives
+have predicted probabilities between 0.50 and 0.59. The errors are also
+regionally clustered: 5 are in Jharkhand, 3 in Bihar and 3 in Madhya
+Pradesh. These are units whose status could flip with a handful of
+facilities, which no model built on last year's counts can anticipate.
+
+\section{RQ4: Robustness}
+\label{sec:res-robust}
+
+Ranking quality is stable in every variant (ROC-AUC 0.980 to 0.994,
+Table~\ref{tab:robust}).
+
+\begin{table}[ht]
+\centering
+\caption{Random forest under alternative data decisions. Sources in
+\texttt{results/}: threshold and anomaly sensitivity CSVs and the
+\texttt{population\_sensitivity/} folder.}
+\label{tab:robust}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lllcc@{}}
+\toprule
+Check & Variant & Test units & F1 & ROC-AUC \\
+\midrule
+Threshold  & P20 / \textbf{P25} / P30 & 601 & 0.898 / \textbf{0.941} / 0.943 & 0.991 / \textbf{0.992} / 0.994 \\
+Anomalies  & excluded / kept & 601 / 608 & 0.941 / 0.943 & 0.992 / 0.980 \\
+Population & Census 2011 / Harvard 2020, all units & 601 & 0.941 / 0.915 & 0.992 / 0.990 \\
+Population & same, plausible units only & 573 & 0.932 / 0.927 & 0.992 / 0.990 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Threshold.} At the 20th percentile F1 drops to 0.898: the
+positive class shrinks to 109 test units (precision 0.907, recall 0.890),
+while ROC-AUC is unchanged at 0.991. At the 30th percentile it is 0.943, essentially the
+same as at the 25th.
+
+\paragraph{Anomalies.} Keeping the 8 anomalous unit-years changes F1 from
+0.941 to 0.943 and lowers ROC-AUC from 0.992 to 0.980, so the exclusion
+does not drive the results.
+
+\paragraph{Population denominator.} With the 2020 population, F1 for all
+units falls from 0.941 to 0.915. On the 573 units whose 2020 estimate is
+plausible, the gap almost disappears (0.932 versus 0.927). The larger drop
+is therefore \emph{associated with} the 34 units with implausible 2020
+mappings. This comparison does not show that they cause it, because the
+two samples also differ in which units they contain. In addition, the 2020
+population is applied retrospectively to all years, so this is a
+sensitivity analysis of the denominator rather than a realistic forecast.
+Within that scope, the main conclusions (high ranking quality and a tie
+with persistence) do not depend on the population source.
+
+\section{Cost of Hyperparameter Search}
+\label{sec:res-cost}
+
+Table~\ref{tab:cost} reports grid sizes and wall-clock search times on one
+machine. Gradient boosting costs about four times the logistic regression
+search, yet its test ROC-AUC is only 0.001 higher and the difference is not
+significant. On this problem, extra search effort and model complexity buy
+nothing measurable.
+
+\begin{table}[ht]
+\centering
+\caption{Grid size and search time (\texttt{results/advanced\_cv\_summary.csv}).}
+\label{tab:cost}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Model & Combinations & Fits (5-fold) & Time (s) \\
+\midrule
+Decision Tree       & 48 & 240 & 1.4 \\
+MLP                 & 32 & 160 & 10.4 \\
+Logistic Regression & 10 & 50  & 18.2 \\
+Random Forest       & 48 & 240 & 54.8 \\
+Gradient Boosting   & 72 & 360 & 74.0 \\
+\bottomrule
+\end{tabular}
+\end{table}

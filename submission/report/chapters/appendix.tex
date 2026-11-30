@@ -1,0 +1,143 @@
+\chapter{Full Data Dictionary}
+\label{app:dictionary}
+
+Modelling panel \texttt{data/processed/national\_all\_years\_2011units.csv}:
+1,854 rows (618 units $\times$ 3 years), one row per (\texttt{unit\_id},
+\texttt{year}). The temporal pairs file, the 2020 population file and the
+unit membership file are documented in \texttt{DATA\_DICTIONARY.md}.
+
+{\small
+\begin{longtable}{@{}p{0.33\linewidth} p{0.08\linewidth} p{0.53\linewidth}@{}}
+\toprule
+Column & Type & Description \\
+\midrule
+\endhead
+\texttt{unit\_id} & str & Unit identifier, \texttt{U} + lowest member Census-2011 code; primary key with \texttt{year} \\
+\texttt{state} & str & State/UT (LGD spelling) \\
+\texttt{unit\_name} & str & Census-2011 names of member districts, joined with \texttt{+} \\
+\texttt{unit\_codes} & str & Member Census-2011 district codes \\
+\texttt{year} & str & RHS reporting year (2019-20, 2020-21, 2021-22) \\
+\texttt{n\_census\_districts} & int & Number of 2011 districts in the unit ($>1$ for 12 units) \\
+\texttt{n\_rhs\_rows} & int & RHS district rows summed into this unit-year \\
+\texttt{rhs\_districts} & str & Original RHS district names (audit trail) \\
+\texttt{is\_aggregated} & bool & Unit combines more than one 2011 district or RHS row \\
+\texttt{rows\_below\_max} & bool & Fewer RHS rows than the unit's maximum across years \\
+\texttt{population} & int & Census-2011 population, summed over member districts; constant across years \\
+\texttt{rural\_hh\_share\_2011} & float & Rural $\div$ total households, Census 2011 \\
+\texttt{is\_urban\_unit} & bool & \texttt{rural\_hh\_share\_2011} $< 0.10$ (10 units) \\
+\texttt{sub\_centres}, \texttt{phcs}, \texttt{chcs} & int & Functional Sub Centres, PHCs, CHCs \\
+\texttt{sub\_divisional\_hospital}, \texttt{district\_hospital} & int & Functional Sub-Divisional and District Hospitals \\
+\texttt{<facility>\_per\_100k} & float & Count $\div$ population $\times 10^5$ (five columns) \\
+\texttt{anomaly\_reason} & str & Reason from \texttt{data/raw/known\_anomalies.csv} \\
+\texttt{known\_anomaly} & bool & Documented source anomaly (8 unit-years) \\
+\bottomrule
+\end{longtable}
+}
+
+\chapter{Selected Hyperparameters}
+\label{app:params}
+
+From \texttt{results/advanced\_best\_parameters.json} (5-fold stratified CV
+on the training transition, average-precision scoring).
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Model & Selected parameters \\
+\midrule
+Logistic Regression & $C = 1$, class weight None \\
+Decision Tree & gini, max depth 5, min leaf 10, class weight None \\
+Random Forest & 300 trees, max depth 12, max features sqrt, min leaf 2, class weight None \\
+Gradient Boosting & learning rate 0.3, max depth 3, min leaf 10, L2 0, class weight None \\
+MLP & hidden layers (64, 32), $\alpha = 10^{-4}$, initial learning rate $10^{-3}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\chapter{Misclassified Test Units}
+\label{app:errors}
+
+Random forest errors on the test transition, from
+\texttt{results/\allowbreak national\_misclassified\_units.csv}. FP: predicted
+underserved but not; FN: the reverse.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}llcr@{}}
+\toprule
+State & Unit & Type & $\Pr(\text{underserved})$ \\
+\midrule
+Assam & Tinsukia & FP & 0.54 \\
+Bihar & Purnia & FP & 0.98 \\
+Bihar & Bhagalpur & FN & 0.12 \\
+Bihar & Sheikhpura & FN & 0.03 \\
+Jharkhand & Garhwa & FN & 0.11 \\
+Jharkhand & Kodarma & FN & 0.38 \\
+Jharkhand & Godda & FN & 0.26 \\
+Jharkhand & Latehar & FP & 0.58 \\
+Jharkhand & Saraikela-Kharsawan & FP & 0.50 \\
+Madhya Pradesh & Shivpuri & FP & 0.54 \\
+Madhya Pradesh & Sagar & FP & 0.51 \\
+Madhya Pradesh & Jabalpur & FP & 0.96 \\
+Maharashtra & Jalna & FP & 0.56 \\
+Odisha & Khordha & FP & 0.73 \\
+Puducherry & Pondicherry & FN & 0.22 \\
+Rajasthan & Kota & FP & 0.82 \\
+Uttarakhand & Udham Singh Nagar & FP & 0.76 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\chapter{Reproduction}
+\label{app:repro}
+
+All modelling results can be reproduced from the committed CSVs; the RHS
+PDFs are needed only for the source audit (their sources and MD5 checksums
+are in the README). From the repository root, with the pinned
+\texttt{requirements.txt}:
+
+{\small
+\begin{verbatim}
+python src/reaggregate_2011_units.py     # 618 units, 1,236 pairs
+python src/add_population_2020.py
+python src/national_dhai.py
+python src/validate_national_dhai.py
+python src/prepare_temporal_dataset.py
+python src/validate_temporal_split.py
+python src/train_temporal_models.py
+python src/evaluate_persistence_baseline.py
+python src/train_advanced_models.py      # ~3 min
+python src/significance_tests.py         # ~1 min
+python src/final_evaluation.py
+python src/shap_explainability.py
+python src/error_analysis.py
+python src/threshold_sensitivity.py
+python src/anomaly_sensitivity.py
+python src/population_sensitivity.py
+python src/reproduce_predictions.py      # Predictions match: True
+python submission/report/make_report_figures.py   # Ch. 5.1 figures
+\end{verbatim}
+}
+
+\chapter{Team Contributions}
+\label{app:team}
+
+The team agreed an equal split of the work. Individual contribution
+statements are submitted separately.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabularx}{\linewidth}{@{}l l X r@{}}
+\toprule
+Member & Reg.\ No. & Main responsibility & Share \\
+\midrule
+Kshitiz Reddy .M & A26MTAI0008 & Data collection and integration: RHS extraction, code-based joins, re-aggregation to 2011 units, source audit, data documentation, repository maintenance & 33.3\% \\
+Yashovardhan Kushwaha & A26MTAI0005 & Index and modelling: \dhai{}, temporal task, model training and tuning, persistence baseline, evaluation and sensitivity analyses & 33.3\% \\
+M Pranit Kumar & A26MTAI0012 & Explainability, visualisation and write-up: SHAP explanations, dashboard and figures, report and presentation & 33.3\% \\
+\bottomrule
+\end{tabularx}
+\end{table}

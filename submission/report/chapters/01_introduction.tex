@@ -1,0 +1,89 @@
+\chapter{Introduction}
+\label{ch:intro}
+
+\section{Problem and Motivation}
+
+Access to health care depends first on whether a health facility exists
+within reach. In India's public system, rural primary care is delivered
+through a tiered network of Sub Centres, Primary Health Centres (PHCs) and
+Community Health Centres (CHCs), backed by Sub-Divisional and District
+Hospitals. These facilities are planned, funded and monitored district by
+district, and large inequities between and within states are well
+documented \cite{balarajan2011,ghatak2024,chakraborty2026}. A planner who
+wants to know which districts are falling behind needs a consistent,
+comparable measure of infrastructure per head of population, and ideally
+an early warning of which districts are likely to be underserved next year.
+
+The data needed for this exists, but not in usable form. The Ministry of
+Health and Family Welfare publishes district-level facility counts every
+year in its \emph{Rural Health Statistics} (RHS) reports
+\cite{rhs2020,rhs2021,rhs2022}, but only as tables inside large PDF files,
+one of which is a scan with no text layer. District names change between
+years and between sources, many districts have been split since the last
+census, and the only complete official population figures are from Census
+2011. Before any machine learning can be done, these problems have to be
+solved.
+
+\section{Task}
+
+We frame the problem as year-ahead screening. Let $x_{u,t}$ be the vector of
+five facility rates per 100,000 population for unit $u$ in reporting year
+$t$, and let $y_{u,t+1}\in\{0,1\}$ indicate that the unit is
+\emph{underserved} in year $t+1$, defined by the District Healthcare
+Accessibility Index (\dhai{}) of Chapter~\ref{ch:method}. The task is to learn
+$f(x_{u,t}) \approx \Pr(y_{u,t+1}=1)$ and to use it either as a hard label
+or as a ranking of units by risk. Because only three reporting years are
+available, the data gives exactly one training transition
+(2019-20$\rightarrow$2020-21) and one test transition
+(2020-21$\rightarrow$2021-22).
+
+\section{Research Questions}
+
+The project is organised around four research questions. They go beyond
+``which model wins'' and ask whether machine learning adds value at all,
+what drives the predictions, and how far the conclusions depend on our own
+data decisions.
+
+\begin{description}[leftmargin=1.2cm,style=nextline]
+  \item[RQ1] \textbf{Prediction.} Can facility rates in year $t$ predict
+    underserved status in year $t+1$?
+  \item[RQ2] \textbf{Added value.} Does machine learning beat the naive
+    ``same as last year'' persistence baseline, either on hard labels or on
+    ranking units by risk?
+  \item[RQ3] \textbf{Drivers.} Which facility types drive the predicted
+    risk?
+  \item[RQ4] \textbf{Robustness.} Do the results hold under other
+    underserved thresholds, with documented source anomalies included, and
+    with a different population denominator?
+\end{description}
+
+\section{Contributions}
+
+\begin{enumerate}
+  \item \textbf{A new, audited national dataset.} We extracted the RHS
+    district tables for all 36 states and union territories over three
+    years (2,178 district-year rows), linked them to official codes, and
+    re-aggregated them to 618 Census-2011 boundary units, giving 1,854
+    unit-years with 100\% population coverage. An automatic audit
+    reconciles every checkable state-year against the reports' own totals
+    (Chapter~\ref{ch:dataset}).
+  \item \textbf{A leakage-free index and temporal task.} The \dhai{} is
+    fitted on the 2019-20 baseline year only, and all model tuning uses the
+    training transition only.
+  \item \textbf{An honest comparison against persistence.} Five tuned model
+    families are compared against persistence with exact McNemar tests and
+    paired bootstrap confidence intervals. No model is significantly better,
+    and we explain why this follows from the data.
+  \item \textbf{Explanation and robustness analysis} with SHAP, error
+    analysis, and threshold, anomaly and population-denominator
+    sensitivity checks.
+\end{enumerate}
+
+\section{Report Structure}
+
+Chapter~\ref{ch:related} reviews related work. Chapter~\ref{ch:dataset}
+describes how the dataset was built and validated. Chapter~\ref{ch:method}
+defines the index, the task, the models and the statistical tests.
+Chapter~\ref{ch:results} reports the results for each research question,
+Chapter~\ref{ch:discussion} discusses what they mean and where they stop,
+and Chapter~\ref{ch:conclusion} concludes.

@@ -1,0 +1,99 @@
+\chapter{Related Work}
+\label{ch:related}
+
+Our work sits between three bodies of literature: how health-care access is
+defined and measured, what is known about public health infrastructure in
+Indian districts, and how machine learning has been used to identify
+underserved areas. A fourth strand, on evaluation practice, shapes how we
+compare models.
+
+\section{Defining and Measuring Access}
+
+\citet{penchansky1981} describe access as a fit between patients and the
+health system along several dimensions: availability, accessibility,
+accommodation, affordability and acceptability. Our index measures only the
+first of these, the \emph{availability} of public facilities relative to
+population. Spatial measures go further. \citet{luo2003} synthesise
+GIS-based accessibility measures and propose the two-step floating
+catchment area method, and \citet{guagliardo2004} reviews the concepts and
+challenges of measuring spatial accessibility to primary care. These
+methods need facility locations and travel networks, which RHS does not
+provide, so we use the simpler provider-to-population ratio at district
+level and state this limitation explicitly.
+
+Our \dhai{} is a composite indicator: several normalised sub-indicators
+combined into one score. The OECD handbook on composite indicators
+\cite{nardo2005} sets out the standard steps (selection, normalisation,
+weighting, aggregation, robustness analysis) and warns that each step is a
+modelling choice. We follow its structure with min-max normalisation and
+equal weights, and we test the sensitivity of the resulting labels to the
+cut-off (Section~\ref{sec:res-robust}).
+
+\section{Public Health Infrastructure in India}
+
+\citet{balarajan2011} review health care and equity in India and document
+large inequalities in access and outcomes across states and social groups.
+Several recent studies analyse infrastructure directly.
+\citet{ghatak2024} assesses the state- and district-wise availability of
+public and private health infrastructure. \citet{mustafa2021} ask whether
+the quality and availability of facilities at PHCs is associated with
+people seeking care there, and quote RHS 2019 shortfalls against
+population norms of 23\% for Sub Centres, 28\% for PHCs and 37\% for CHCs.
+\citet{chakraborty2026} analyse district-level deprivations in public health
+infrastructure and services and report substantial variation between
+districts within the same state. At finer resolution, \citet{dang2026}
+provide a nationwide, village-level baseline of public primary health-care
+accessibility in rural India using three spatial metrics.
+
+These studies show that district-level gaps are real and that RHS is the
+standard source for them. To our knowledge, however, none of them releases
+a cleaned, code-linked, multi-year district panel built from the RHS
+tables, and none addresses the bias that district splits after 2011 create
+in per-capita rates. Chapter~\ref{ch:dataset} is our response to both
+gaps.
+
+\section{Machine Learning for Underserved Areas}
+
+Machine learning has been applied to health access and to health outcomes
+in India. \citet{prabhune2024} develop and validate a machine-learning-based
+gravity model of accessibility to PHCs. \citet{arya2024} use machine
+learning on NFHS-5 survey data combined with satellite-derived data to
+identify predictors of household-level stunting. Outside India,
+\citet{saxena2025} build a fair and interpretable deep-learning model to
+predict health-care access in underserved communities.
+
+Two differences separate our setting from these. First, we predict an
+\emph{infrastructure} label one year ahead from a short panel, rather than
+an outcome from a rich cross-section. Second, our label is itself a
+deterministic function of the features (through the \dhai{}). Under these
+conditions a model can easily look accurate while adding nothing over
+carrying last year's status forward. Reporting a naive persistence forecast
+as a baseline is standard in forecasting \cite{hyndman2021}, but it is
+often missing from applied machine-learning studies.
+
+\section{Evaluation and Explanation Practice}
+
+\citet{kapoor2023} show that data leakage, including temporal leakage and
+preprocessing fitted on test data, is a widespread cause of overoptimistic
+results in machine-learning-based science. We therefore fit the index and
+all tuning on the training period only. To compare classifiers on one test
+set we use McNemar's test \cite{mcnemar1947}, which \citet{dietterich1998}
+recommends for this situation, with Holm's correction for multiple
+comparisons \cite{holm1979}, and paired bootstrap confidence intervals
+\cite{efron1993} for ranking metrics. Because positives are about a quarter
+of the data, we report precision-recall curves alongside ROC curves
+\cite{davis2006,saito2015}.
+
+For explanation we use SHAP \cite{lundberg2017}, specifically its exact
+tree algorithm \cite{lundberg2020}. \citet{rudin2019} argues that for
+high-stakes decisions an interpretable model is preferable to an explained
+black box. Our results support that view in this setting: a linear model
+and even last year's index are as good as the ensembles
+(Chapter~\ref{ch:results}).
+
+The models themselves are standard: random forests \cite{breiman2001},
+gradient boosting \cite{friedman2001} in the histogram-based form popularised
+by LightGBM \cite{ke2017}, and the scikit-learn implementations of all five
+families \cite{pedregosa2011}. Hyperparameters are tuned by grid search;
+random search \cite{bergstra2012} is a cheaper alternative that we discuss
+as future work.

@@ -1,0 +1,109 @@
+% Final report -- Explainable ML for Healthcare Accessibility Assessment in India
+% Build from this folder:  latexmk -pdf main.tex   (then copy main.pdf to ../../report.pdf)
+\documentclass[11pt,a4paper,oneside]{report}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{booktabs,amsmath,amssymb,tabularx,array,multirow}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{longtable}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=green!35!black,urlcolor=blue!60!black]{hyperref}
+\usepackage{titlesec}
+
+\graphicspath{{../../figures/}{figures/}}
+\setlist{itemsep=2pt,topsep=4pt}
+\captionsetup{font=small,labelfont=bf}
+\titleclass{\chapter}{straight}
+\titleformat{\chapter}[hang]{\normalfont\LARGE\bfseries}{\thechapter}{0.8em}{}
+\titlespacing*{\chapter}{0pt}{16pt}{10pt}
+\setlength{\parskip}{3pt}
+
+\newcommand{\dhai}{D-HAI}
+
+\begin{document}
+
+% ------------------------------------------------------------------ title
+\begin{titlepage}
+\centering
+\vspace*{1.5cm}
+{\Large Advanced Machine Learning (2026AINT602) \\ M.Tech in Artificial Intelligence\par}
+\vspace{2cm}
+{\LARGE\bfseries Explainable Machine Learning for Healthcare Accessibility Assessment and Underserved-District Identification in India\par}
+\vspace{1cm}
+{\large Final Project Report\par}
+\vspace{2.2cm}
+\begin{tabular}{ll}
+Kshitiz Reddy .M & A26MTAI0008 \\
+Yashovardhan Kushwaha & A26MTAI0005 \\
+M Pranit Kumar & A26MTAI0012 \\
+\end{tabular}
+\vfill
+{\small Repository: \url{https://github.com/mkshitizreddy-ctrl/healthcare-accessibility-ml}\par}
+\vspace{0.5cm}
+{\large December 2026\par}
+\end{titlepage}
+
+% ------------------------------------------------------------------ abstract
+\pagenumbering{roman}
+\begin{abstract}
+\noindent
+India plans its public health facilities district by district, yet no
+machine-readable, district-level dataset of public health infrastructure
+was available. We built one. From the scanned Rural Health Statistics (RHS)
+reports for 2019-20 to 2021-22 we extracted facility counts for every
+state and union territory, joined them to the Local Government Directory
+and Census 2011 by official codes, and re-aggregated post-2011 districts
+into 618 stable Census-2011 units. The result is a balanced panel of 1,854
+unit-years with complete population coverage, in which all 102 checkable
+state-years reconcile exactly with the reports' own totals.
+On this panel we define a District Healthcare Accessibility Index (\dhai{})
+and ask whether a unit's facility rates in year $t$ predict whether it will
+be underserved in year $t+1$. Five tuned model families (logistic
+regression, decision tree, random forest, gradient boosting and a
+multi-layer perceptron) reach test ROC-AUC between 0.976 and 0.992, with
+the best F1 of 0.944 from gradient boosting. However, a naive persistence
+baseline (``same as last year'') does as well: exact McNemar tests give
+$p = 1.00$ for random forest and gradient boosting, and when persistence
+ranks units by last year's \dhai{} it reaches ROC-AUC 0.990 and PR-AUC
+0.965; no model's improvement over it has a 95\% bootstrap interval that
+excludes zero. Only the decision tree is significantly worse on every
+metric. The labels are
+this persistent (584 of 601 test units keep their label) because the
+population denominator is fixed and facility counts change little. SHAP
+shows that sub-centre and PHC density drive the risk, and the conclusions
+hold across thresholds, source anomalies and an alternative 2020
+population denominator. We conclude that the dataset, not the model, is
+the main contribution, and that one-year-ahead ML adds no measurable value
+until inputs that genuinely change over time become available.
+\end{abstract}
+
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+\input{chapters/01_introduction}
+\input{chapters/02_related_work}
+{\sloppy\input{../data_section}}
+\input{chapters/04_methodology}
+\input{chapters/05_results}
+\input{chapters/06_discussion}
+\input{chapters/07_conclusion}
+
+\clearpage
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\clearpage
+\appendix
+\input{chapters/appendix}
+
+\end{document}

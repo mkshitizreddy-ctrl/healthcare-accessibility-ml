@@ -1,0 +1,174 @@
+\chapter{Methodology}
+\label{ch:method}
+
+Figure~\ref{fig:pipeline} summarises the pipeline. The dataset of
+Chapter~\ref{ch:dataset} provides five facility rates per unit-year. This
+chapter turns them into a target (the \dhai{} and its underserved label),
+defines a temporal prediction task, and describes the models, the
+baseline, the statistical tests and the robustness experiments. All code is
+in \texttt{src/} and is listed in run order in the README.
+
+\begin{figure}[ht]
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}c@{\,$\rightarrow$\,}c@{\,$\rightarrow$\,}c@{\,$\rightarrow$\,}c@{\,$\rightarrow$\,}c@{}}
+\fbox{\parbox{2.5cm}{\centering RHS + LGD + Census\\ 618 units $\times$ 3 yrs}} &
+\fbox{\parbox{2.5cm}{\centering \dhai{} fitted on 2019-20; P25 label}} &
+\fbox{\parbox{2.5cm}{\centering $t\rightarrow t+1$ pairs; chronological split}} &
+\fbox{\parbox{2.5cm}{\centering 5 models, grid search, 5-fold CV}} &
+\fbox{\parbox{2.5cm}{\centering Test vs persistence; SHAP; sensitivity}}
+\end{tabular}
+\caption{Pipeline overview.}
+\label{fig:pipeline}
+\end{figure}
+
+\section{District Healthcare Accessibility Index}
+\label{sec:dhai}
+
+For each unit-year we use the five rates $r^{(f)}_{u,y}$ per 100,000
+population from Equation~(3.1), for
+$f \in \{\text{SC}, \text{PHC}, \text{CHC}, \text{SDH}, \text{DH}\}$.
+Each rate is min-max normalised with parameters computed from the
+\emph{2019-20 baseline year only}, and the five normalised rates are
+averaged with equal weights:
+\begin{equation}
+  z^{(f)}_{u,y} = \frac{r^{(f)}_{u,y} - \min_{v} r^{(f)}_{v,2019}}
+                       {\max_{v} r^{(f)}_{v,2019} - \min_{v} r^{(f)}_{v,2019}},
+  \qquad
+  \text{\dhai{}}_{u,y} = \frac{1}{5}\sum_{f} z^{(f)}_{u,y}.
+\end{equation}
+A unit is labelled \emph{underserved} in year $y$ if
+$\text{\dhai{}}_{u,y} \le \tau$, where $\tau = 0.0312$ is the 25th
+percentile of the baseline-year index. Fixing both the normalisation and
+the threshold at 2019-20 means that later years are scored on the same
+scale and that no information from the test years enters the label
+definition, avoiding the leakage described by \citet{kapoor2023}.
+
+Two groups of rows are excluded before fitting: the 30 unit-years of the
+10 urban units, where RHS rural counts are near zero by definition, and the
+8 unit-years with documented source anomalies. This leaves 1,816 of 1,854
+unit-years (607 in the baseline year). Parameters and the threshold are
+stored in \texttt{data/processed/national\_dhai\_metadata.json}.
+
+Equal weights are a deliberate, transparent choice in the sense of
+\citet{nardo2005}: we have no external evidence for any other weighting,
+and the robustness of the labels to the threshold is tested in
+Section~\ref{sec:res-robust}.
+
+\section{Temporal Prediction Task}
+
+Each sample is a pair $(x_{u,t}, y_{u,t+1})$: the five raw rates in year
+$t$ and the underserved label in year $t+1$. A pair is used only if the
+unit is not urban and neither year is anomalous. The split is
+chronological:
+\begin{itemize}
+  \item \textbf{Train:} 2019-20 $\rightarrow$ 2020-21, 600 units;
+  \item \textbf{Test:} 2020-21 $\rightarrow$ 2021-22, 601 units, of which
+        142 (23.6\%) are underserved.
+\end{itemize}
+The test transition is used once, after all tuning is finished.
+
+\section{Models}
+
+We compare five model families that differ in their inductive bias, all
+implemented in scikit-learn \cite{pedregosa2011}:
+\begin{itemize}
+  \item \textbf{Logistic regression} (linear, standardised inputs);
+  \item \textbf{Decision tree} (single interpretable tree);
+  \item \textbf{Random forest} \cite{breiman2001} (bagged trees, 300 trees);
+  \item \textbf{Gradient boosting}, \texttt{HistGradientBoostingClassifier}
+        \cite{friedman2001,ke2017} (boosted histogram trees, 300 iterations);
+  \item \textbf{Multi-layer perceptron} (neural network, standardised
+        inputs, early stopping on a 15\% validation split).
+\end{itemize}
+Scaling is done inside a \texttt{Pipeline}, so it is refitted on each
+cross-validation training fold.
+
+\paragraph{Hyperparameter optimisation.}
+Each model is tuned with \texttt{GridSearchCV} using 5-fold stratified
+cross-validation on the training transition only, scored by average
+precision (PR-AUC) because the positive class is a minority. The grids are
+listed in Table~\ref{tab:grids}; class weighting (\texttt{None} or
+\texttt{balanced}) is part of the search for every model except the MLP.
+The chosen parameters are in Appendix~\ref{app:params}.
+
+\begin{table}[ht]
+\centering
+\caption{Hyperparameter grids (\texttt{src/train\_advanced\_models.py}).}
+\label{tab:grids}
+\small
+\begin{tabularx}{\linewidth}{@{}l r X@{}}
+\toprule
+Model & Combos & Grid \\
+\midrule
+Logistic Regression & 10 & $C \in \{0.01, 0.1, 1, 10, 100\}$; class weight \\
+Decision Tree & 48 & criterion $\in$ \{gini, entropy\}; max depth $\in \{3,5,8,\text{None}\}$; min leaf $\in \{5,10,20\}$; class weight \\
+Random Forest & 48 & max depth $\in \{5,8,12,\text{None}\}$; min leaf $\in \{2,5,10\}$; max features $\in$ \{sqrt, None\}; class weight \\
+Gradient Boosting & 72 & learning rate $\in \{0.03,0.1,0.3\}$; max depth $\in \{3,5,\text{None}\}$; min leaf $\in \{10,20\}$; L2 $\in \{0,1\}$; class weight \\
+MLP & 32 & hidden layers $\in \{(16),(32),(32,16),(64,32)\}$; $\alpha \in \{10^{-4},\dots,10^{-1}\}$; initial learning rate $\in \{10^{-3},10^{-2}\}$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Persistence Baseline}
+
+The persistence baseline predicts that nothing changes:
+$\hat y_{u,t+1} = y_{u,t}$ \cite{hyndman2021}. It needs no training. We
+evaluate it in two forms, because a 0/1 label cannot rank units:
+\begin{itemize}
+  \item \textbf{as a label}, for accuracy, precision, recall and F1;
+  \item \textbf{as a score}, ranking units by $-\text{\dhai{}}_{u,t}$
+        (lower index means higher risk), for ROC-AUC and PR-AUC.
+\end{itemize}
+Scoring persistence with its 0/1 label gives it an artificially low
+ROC-AUC (0.964 instead of 0.990). An earlier version of our analysis did
+this and concluded that the random forest ranked risk better; the score
+form corrects that comparison.
+
+\section{Evaluation and Statistical Comparison}
+
+On the test set we report accuracy, precision, recall, F1, ROC-AUC and
+PR-AUC \cite{davis2006,saito2015}, plus confusion matrices. Every model is
+compared with persistence on the same 601 units (\texttt{src/significance\_tests.py}):
+\begin{itemize}
+  \item \textbf{Hard labels: exact McNemar test} \cite{mcnemar1947,dietterich1998}.
+        Only the discordant units count: $n_{01}$, where the model is right
+        and persistence wrong, and $n_{10}$, the reverse. The exact
+        two-sided binomial test of $n_{01}$ against
+        $\text{Bin}(n_{01}+n_{10}, 0.5)$ gives the $p$-value. The five
+        $p$-values are corrected with Holm's method \cite{holm1979}.
+  \item \textbf{Paired bootstrap} \cite{efron1993}. We resample the 601
+        test units with replacement $B = 5{,}000$ times, compute
+        model$-$baseline differences in F1, ROC-AUC and PR-AUC on each
+        resample, and report 95\% percentile intervals. A difference is
+        called significant only if its interval excludes zero.
+\end{itemize}
+
+\section{Explainability and Error Analysis}
+
+We explain the tuned random forest with SHAP \cite{lundberg2017}, using
+the exact tree algorithm \cite{lundberg2020} on the test set and the
+underserved class. Global importance is the mean absolute SHAP value per
+feature; a beeswarm plot shows direction, and a waterfall plot explains a
+single unit. Every misclassified test unit is listed with its features and
+predicted probability (\texttt{src/error\_analysis.py}).
+
+\section{Robustness Experiments}
+
+Each experiment changes one data decision and re-runs the random forest
+with the same grid search:
+\begin{itemize}
+  \item \textbf{Threshold:} the underserved cut-off is set at the 20th,
+        25th and 30th percentile of the baseline \dhai{}.
+  \item \textbf{Anomalies:} the 8 anomalous unit-years are kept instead of
+        excluded (608 train and 608 test pairs).
+  \item \textbf{Population denominator:} the five input rates are
+        recomputed with the Harvard 2020 modelled population
+        \cite{wang2021pop} instead of Census 2011, for all 601 test units
+        and for the 573 units whose 2020 estimate is plausible. The labels
+        are kept from the primary \dhai{}. Because the 2020 figure is
+        applied to every year, including the training years, this is a
+        sensitivity analysis of the denominator, not a realistic
+        forecasting set-up.
+\end{itemize}
