@@ -13,6 +13,8 @@ venv/
 # Large raw files (keep data/raw/ tracked via README pointers instead if too big for git)
 *.pdf
 *.xlsx
+# small raw input the pipeline needs (60 KB), so keep it tracked
+!data/raw/population/harvard_2020_district_population.xlsx
 
 # Jupyter
 *.pyo
