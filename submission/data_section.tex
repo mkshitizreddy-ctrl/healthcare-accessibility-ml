@@ -80,7 +80,7 @@ to identify the correct value rather than guessing.
 District names differ across RHS, LGD and the Census because of renamings
 (e.g.\ Gulbarga $\rightarrow$ Kalaburagi, Allahabad $\rightarrow$
 Prayagraj), spelling variants and reorganisation. The pipeline
-(\texttt{scripts/merge\_pipeline.py}) works as follows:
+(\texttt{src/merge\_pipeline.py}) works as follows:
 (i) it normalises names;
 (ii) it tries an exact match within the same state;
 (iii) it applies an explicit, reviewed crosswalk;
@@ -137,8 +137,8 @@ re-aggregated unit has $455$ sub-centres for the same population
 removed this bias.
 
 We therefore re-aggregated the data to \textbf{Census-2011 boundary
-units} (\texttt{scripts/\allowbreak reaggregate\_2011\_units.py}). A lineage table
-(\texttt{raw/lineage/\allowbreak district\_lineage.csv}, 102 rows with a confidence
+units} (\texttt{src/\allowbreak reaggregate\_2011\_units.py}). A lineage table
+(\texttt{data/raw/lineage/\allowbreak district\_lineage.csv}, 102 rows with a confidence
 level) links each post-2011 district and each unmatched RHS row to its
 2011 parent code(s). Codes that share a child are merged into one unit
 with union-find. For unit $u$ in year $y$ and facility type $f$,
@@ -163,7 +163,7 @@ Khammam.
 \paragraph{Alternative denominator.}
 Census-2011 population is stale relative to 2019--22. We therefore mapped
 the Harvard 2020 modelled estimates to the same units
-(\texttt{scripts/add\_population\_2020.py}). 734 of 736 districts were
+(\texttt{src/add\_population\_2020.py}). 734 of 736 districts were
 mapped; the two left out are in PoK and have no RHS or LGD counterpart.
 We flagged 34 units whose implied 2011$\rightarrow$2020 growth falls
 outside $[0.90, 1.50]$ as implausible; these are most likely caused by
@@ -197,7 +197,7 @@ Facility features per unit-year & 5 counts, 5 rates per 100k \\
 \begin{table}[ht]
 \centering
 \caption{Abridged data dictionary of the modelling panel
-(\texttt{processed/national\_all\_years\_2011units.csv}); the full version is
+(\texttt{data/processed/national\_all\_years\_2011units.csv}); the full version is
 in the Appendix and in \texttt{DATA\_DICTIONARY.md}.}
 \label{tab:dictionary}
 \small
@@ -247,7 +247,7 @@ Chapter~4. The dataset itself stores only the measured inputs.
 \label{sec:data-quality}
 
 \paragraph{Reconciliation audit.}
-\texttt{scripts/audit\_rhs\_totals.py} reads every ``Total Districts''
+\texttt{src/audit\_rhs\_totals.py} reads every ``Total Districts''
 line in Section~II of the three reports and requires a state-year in the
 dataset with the same district count and the same five facility totals.
 The data contains 108 state-years (36 states/UTs $\times$ 3 years). All
@@ -282,8 +282,8 @@ exclusion is an explicit and documented modelling decision:
 \end{itemize}
 
 \paragraph{Separation of raw and processed data.}
-Source files are kept unchanged in \texttt{raw/}, and every derived table
-is in \texttt{processed/}. The RHS PDFs are not committed because of
+Source files are kept unchanged in \texttt{data/raw/}, and every derived table
+is in \texttt{data/processed/}. The RHS PDFs are not committed because of
 their size. The README gives their source and MD5 checksums, so the exact
 inputs can be verified.
 

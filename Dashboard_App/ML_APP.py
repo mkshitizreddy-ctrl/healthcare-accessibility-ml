@@ -1,7 +1,7 @@
 """
 India Healthcare Facilities Dashboard
-Run:  streamlit run app.py
-Needs: national_all_years_merged.csv in the same folder as this file.
+Run:  streamlit run Dashboard_App/ML_APP.py   (or Dashboard_App/run_dashboard.bat)
+Reads: data/processed/national_all_years_merged.csv (the current pipeline output).
 """
 from pathlib import Path
 
@@ -12,7 +12,7 @@ import streamlit as st
 # ---------------------------------------------------------------- STEP 1: config
 st.set_page_config(page_title="India Healthcare Facilities", layout="wide")
 
-CSV_PATH = "national_all_years_merged.csv"
+CSV_PATH = Path(__file__).resolve().parent.parent / "data" / "processed" / "national_all_years_merged.csv"
 
 # column name in CSV -> friendly label shown to users
 FACILITY_COLS = {
@@ -27,7 +27,7 @@ FACILITY_COLS = {
 # ---------------------------------------------------------------- STEP 2: load + clean
 @st.cache_data
 def load_data() -> pd.DataFrame:
-    df = pd.read_csv(Path(__file__).parent / "national_all_years_merged.csv")
+    df = pd.read_csv(CSV_PATH)
 
     # tidy text columns (extra spaces, inconsistent casing)
     for c in ["state", "district"]:

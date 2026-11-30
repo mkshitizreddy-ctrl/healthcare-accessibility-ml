@@ -6,11 +6,11 @@ This document records the sources used to build the healthcare accessibility dat
 
 | File | Source | Retrieved via | Notes |
 |---|---|---|---|
-| `raw/rhs/RHS_2019-20.pdf` | Ministry of Health & Family Welfare, Rural Health Statistics 2019-20 | ruralindiaonline.org (PARI library mirror) | Scanned PDF, no text layer on the direct print-to-PDF copy |
-| `raw/rhs/RHS_2020-21.pdf` | Ministry of Health & Family Welfare, Rural Health Statistics 2020-21 | archive.org (PARI.rural-health-statistics-2020-21), "PDF" download option | Has OCR text layer — Ctrl+F works |
-| `raw/rhs/RHS_2021-22.pdf` | Ministry of Health & Family Welfare, Rural Health Statistics 2021-22 | archive.org (PARI.rural-health-statistics-2021-22), "PDF" download option | Has OCR text layer — Ctrl+F works |
-| `raw/population/census2011_districts.csv` | Census of India 2011, district-level population | GitHub mirror (nishusharma1608/India-Census-2011-Analysis) | Community-compiled CSV of official Census 2011 figures |
-| `raw/lgd/lgd_districts.csv` | Local Government Directory (LGD), Ministry of Panchayati Raj | data.gov.in — official LGD districts resource | Provides the `district_census2011_code` used as the join key |
+| `data/raw/rhs/RHS_2019-20.pdf` | Ministry of Health & Family Welfare, Rural Health Statistics 2019-20 | ruralindiaonline.org (PARI library mirror) | Scanned PDF, no text layer on the direct print-to-PDF copy |
+| `data/raw/rhs/RHS_2020-21.pdf` | Ministry of Health & Family Welfare, Rural Health Statistics 2020-21 | archive.org (PARI.rural-health-statistics-2020-21), "PDF" download option | Has OCR text layer — Ctrl+F works |
+| `data/raw/rhs/RHS_2021-22.pdf` | Ministry of Health & Family Welfare, Rural Health Statistics 2021-22 | archive.org (PARI.rural-health-statistics-2021-22), "PDF" download option | Has OCR text layer — Ctrl+F works |
+| `data/raw/population/census2011_districts.csv` | Census of India 2011, district-level population | GitHub mirror (nishusharma1608/India-Census-2011-Analysis) | Community-compiled CSV of official Census 2011 figures |
+| `data/raw/lgd/lgd_districts.csv` | Local Government Directory (LGD), Ministry of Panchayati Raj | data.gov.in — official LGD districts resource | Provides the `district_census2011_code` used as the join key |
 
 **Table used from each RHS report:** Section II, "District-wise Health Care Infrastructure in India" — the district-level table containing Sub Centres, PHCs, CHCs, Sub Divisional Hospital, and District Hospital counts. RHS manpower data (doctors, nurses, health workers) is reported only at state/UT level through separate "Comparative Statement" tables. It cannot be treated as a genuinely district-level measurement.
 
@@ -35,7 +35,7 @@ The pipeline follows this process:
 5. Use the accepted LGD `district_census2011_code` to join the district to the Census 2011 population data.
 6. Write non-exact and unresolved records to a `.review.csv` file for inspection.
 
-The crosswalk is maintained in `scripts/merge_pipeline.py`. It has been expanded as additional RHS district names have been examined against the available LGD records. The crosswalk remains an evolving record of name mappings, not a substitute for checking the historical and administrative relationship between districts.
+The crosswalk is maintained in `src/merge_pipeline.py`. It has been expanded as additional RHS district names have been examined against the available LGD records. The crosswalk remains an evolving record of name mappings, not a substitute for checking the historical and administrative relationship between districts.
 
 ### Why automatic fuzzy matching is disabled
 
@@ -50,7 +50,7 @@ The pipeline therefore records fuzzy candidates for review but does not automati
 
 ### Examples of crosswalk entries
 
-The following entries were documented during the pilot. The operational crosswalk in `scripts/merge_pipeline.py` may contain additional entries added during the national build.
+The following entries were documented during the pilot. The operational crosswalk in `src/merge_pipeline.py` may contain additional entries added during the national build.
 
 | RHS name (old or alternate) | LGD target name | State | Mapping context |
 |---|---|---|---|
@@ -120,13 +120,13 @@ Before scaling beyond the five pilot states, the LGD and Census files were audit
 
 ## 7. Reusable Pipeline
 
-`scripts/merge_pipeline.py` generalizes the pilot's merging process. It accepts an RHS extract, LGD district records, and Census population data, then produces a merged dataset and a `.review.csv` file containing non-exact and unresolved matches.
+`src/merge_pipeline.py` generalizes the pilot's merging process. It accepts an RHS extract, LGD district records, and Census population data, then produces a merged dataset and a `.review.csv` file containing non-exact and unresolved matches.
 
 The pipeline supports exact matching and explicit crosswalk entries. Fuzzy candidates may be recorded for manual inspection, but their codes are not automatically accepted. The review file should be examined before relying on non-exact matches in downstream analysis.
 
 The nationwide pipeline output is stored at:
 
-`processed/national_all_years_merged.csv`
+`data/processed/national_all_years_merged.csv`
 
 The pipeline has been used to reproduce the 629-row pilot result and to build the national dataset. Future changes to crosswalk entries or matching logic should be tested against a saved baseline, with row counts, keys, match classifications, and population values compared before promotion.
 
@@ -142,7 +142,7 @@ The district-level mentions found in NHP material were incidental counts, rather
 
 ### Final dataset
 
-**Output:** `processed/national_all_years_merged.csv`
+**Output:** `data/processed/national_all_years_merged.csv`
 
 The promoted dataset contains 2,178 district-year rows (2,166 before Sikkim was added on 2026-10-30; see §14):
 
@@ -252,9 +252,9 @@ Affected districts are Pakur, Palamu, Ramgarh, Ranchi, Sahebganj, Pashchimi Sing
 
 **Why.** The 263 rows without population were not missing at random. 256 were districts carved out after 2011, concentrated in the Northeast, Telangana and Chhattisgarh. The other 7 were unmatched split or combined RHS entries. A second, less visible problem: the parent district of each split was still joined to its *undivided* 2011 population while reporting post-split facility counts. Its per-capita density was therefore biased downward by the factor $P_{\text{new}}/P_{2011}$. Example: Adilabad 2021-22 showed 126 sub-centres for 2.74M people (4.6 per 100k). The re-aggregated Adilabad unit has 455 sub-centres for the same 2.74M (16.6 per 100k). Dropping the code-`000` rows would not have fixed this parent bias.
 
-**Method** (`scripts/reaggregate_2011_units.py`):
+**Method** (`src/reaggregate_2011_units.py`):
 
-1. `raw/lineage/district_lineage.csv` links each post-2011 child (and the unmatched Warangal Rural/Urban, Aizawl East/West and Brihan Mumbai rows) to its Census-2011 parent code(s), with a `confidence` column.
+1. `data/raw/lineage/district_lineage.csv` links each post-2011 child (and the unmatched Warangal Rural/Urban, Aizawl East/West and Brihan Mumbai rows) to its Census-2011 parent code(s), with a `confidence` column.
 2. Census codes that share a child are merged into one unit (union-find). Facility counts are summed per (unit, year), and population is the exact sum of member Census-2011 populations.
 3. Validation asserts that national facility totals are conserved per year, that every unit has a population, and that each unit appears once per year.
 
@@ -270,21 +270,21 @@ Affected districts are Pakur, Palamu, Ramgarh, Ranchi, Sahebganj, Pashchimi Sing
 
 ## 12. Data-Quality Flags in the Unit Dataset
 
-`scripts/reaggregate_2011_units.py` writes these columns to `processed/national_all_years_2011units.csv` (and their `_t` / `_tp1` versions to the pairs table):
+`src/reaggregate_2011_units.py` writes these columns to `data/processed/national_all_years_2011units.csv` (and their `_t` / `_tp1` versions to the pairs table):
 
 | Column | Definition | Why |
 |---|---|---|
 | `rural_hh_share_2011` | Rural households ÷ all households, summed over the unit's Census-2011 districts | RHS measures *rural* infrastructure, so how meaningful its counts are depends on how rural the unit is. |
 | `is_urban_unit` | `rural_hh_share_2011 < 0.10` (constant `URBAN_UNIT_MAX_RURAL_SHARE`) | Metro cores report about 0 sub-centres or PHCs because of how RHS is defined, not because they are underserved. Flagged: Mumbai, Kolkata, Chennai, Hyderabad, Bangalore, Srinagar, Chandigarh, NCT Delhi, Yanam, Mahe. |
-| `known_anomaly`, `anomaly_reason` | Unit-year contains a documented source anomaly listed in `raw/known_anomalies.csv` | 8 unit-years: the seven Jharkhand districts in 2020-21 (§10) and Tuensang in 2019-20 (§11). |
+| `known_anomaly`, `anomaly_reason` | Unit-year contains a documented source anomaly listed in `data/raw/known_anomalies.csv` | 8 unit-years: the seven Jharkhand districts in 2020-21 (§10) and Tuensang in 2019-20 (§11). |
 
-The flags only mark rows; no rows are dropped. Whether to exclude or down-weight flagged rows is a modelling decision. To add a new anomaly, append a row (`census2011_code, year, reason`) to `raw/known_anomalies.csv` and re-run the script. The script stops with an error if a code doesn't belong to any unit.
+The flags only mark rows; no rows are dropped. Whether to exclude or down-weight flagged rows is a modelling decision. To add a new anomaly, append a row (`census2011_code, year, reason`) to `data/raw/known_anomalies.csv` and re-run the script. The script stops with an error if a code doesn't belong to any unit.
 
 ## 13. Alternative Denominator: Harvard 2020 Modelled Population (Sensitivity Only)
 
-**Source:** Wang W., Kim R., Subramanian S.V. (2021). *Population Estimates for Districts and Parliamentary Constituencies in India, 2020.* Harvard Dataverse, [doi:10.7910/DVN/RXYJR6](https://doi.org/10.7910/DVN/RXYJR6), CC0. The figures are WorldPop 2020 100 m raster counts summed over community-made (DataMeet) district shapefiles that follow 2020 boundaries. There are 736 districts, and Mumbai and Mumbai Suburban are reported together. Stored as `raw/population/harvard_2020_district_population.xlsx` (MD5 `9267ffaf1e493fc0b1bdfdd45d1d4010`, which matches the Dataverse record).
+**Source:** Wang W., Kim R., Subramanian S.V. (2021). *Population Estimates for Districts and Parliamentary Constituencies in India, 2020.* Harvard Dataverse, [doi:10.7910/DVN/RXYJR6](https://doi.org/10.7910/DVN/RXYJR6), CC0. The figures are WorldPop 2020 100 m raster counts summed over community-made (DataMeet) district shapefiles that follow 2020 boundaries. There are 736 districts, and Mumbai and Mumbai Suburban are reported together. Stored as `data/raw/population/harvard_2020_district_population.xlsx` (MD5 `9267ffaf1e493fc0b1bdfdd45d1d4010`, which matches the Dataverse record).
 
-**Mapping** (`scripts/add_population_2020.py`): each Harvard district name is matched to its LGD district (normalised exact match, or the 100-row `raw/population/harvard2020_name_crosswalk.csv` for spelling variants and renamings). That gives its Census-2011 code, either directly from LGD or through `raw/lineage/district_lineage.csv` for post-2011 districts. The code gives the `unit_id`, and populations are summed per unit. Output: `processed/unit_population_2020.csv`.
+**Mapping** (`src/add_population_2020.py`): each Harvard district name is matched to its LGD district (normalised exact match, or the 100-row `data/raw/population/harvard2020_name_crosswalk.csv` for spelling variants and renamings). That gives its Census-2011 code, either directly from LGD or through `data/raw/lineage/district_lineage.csv` for post-2011 districts. The code gives the `unit_id`, and populations are summed per unit. Output: `data/processed/unit_population_2020.csv`.
 
 **Result:** 734 of 736 districts are mapped, and all 618 units receive a 2020 population. Not mapped: Mirpur and Muzaffarabad (PoK, which has no RHS or LGD counterpart).
 
@@ -298,11 +298,11 @@ The flags only mark rows; no rows are dropped. Whether to exclude or down-weight
 
 ## 14. Completeness Audit and Sikkim Addition (2026-10-30)
 
-**Audit.** `scripts/audit_rhs_totals.py` reads every "Total Districts = N" line in RHS Section II of all three reports (with `pdftotext`). It checks that some state-year in `processed/national_all_years_merged.csv` has exactly the same district count and five facility totals. The match is made on the numbers rather than state names, because the PDF splits state cells across lines.
+**Audit.** `src/audit_rhs_totals.py` reads every "Total Districts = N" line in RHS Section II of all three reports (with `pdftotext`). It checks that some state-year in `data/processed/national_all_years_merged.csv` has exactly the same district count and five facility totals. The match is made on the numbers rather than state names, because the PDF splits state cells across lines.
 
 Before this fix, every multi-district state-year reconciled exactly except **Sikkim, which was missing in all three years** (in 2019-20 its table rows break across pages 117–118). Single-district UTs (Chandigarh, Lakshadweep) have no total line and cannot be checked this way.
 
-**Sikkim addition.** The 12 rows (4 districts × 3 years) were transcribed into `processed/rhs_sikkim_all_years.csv`. RHS uses the pre-2021 names East, North, South and West (with "District" added from 2020-21). Crosswalk entries in `scripts/merge_pipeline.py` map them to the LGD names Gangtok (244), Mangan (241), Namchi (243) and Gyalshing (242). Every year matches the report's Sikkim total line:
+**Sikkim addition.** The 12 rows (4 districts × 3 years) were transcribed into `data/processed/rhs_sikkim_all_years.csv`. RHS uses the pre-2021 names East, North, South and West (with "District" added from 2020-21). Crosswalk entries in `src/merge_pipeline.py` map them to the LGD names Gangtok (244), Mangan (241), Namchi (243) and Gyalshing (242). Every year matches the report's Sikkim total line:
 
 | Year | Sub Centres | PHCs | CHCs | SDH | DH |
 |---|---:|---:|---:|---:|---:|
@@ -310,6 +310,6 @@ Before this fix, every multi-district state-year reconciled exactly except **Sik
 | 2020-21 | 153 | 26 | 2 | 1 | 4 |
 | 2021-22 | 153 | 26 | 2 | 1 | 4 |
 
-The merge output (`processed/rhs_sikkim_all_years_merged.csv`, 12/12 matched by crosswalk, 100% population) was appended to `processed/national_all_years_merged.csv`. All downstream outputs were then rebuilt: 618 units, 1,854 unit-years, 1,236 pairs, and Harvard 2020 population for all 618 units. RHS still reports 4 Sikkim districts in 2021-22, so Pakyong and Soreng (created in 2021) don't need lineage rows yet.
+The merge output (`data/processed/rhs_sikkim_all_years_merged.csv`, 12/12 matched by crosswalk, 100% population) was appended to `data/processed/national_all_years_merged.csv`. All downstream outputs were then rebuilt: 618 units, 1,854 unit-years, 1,236 pairs, and Harvard 2020 population for all 618 units. RHS still reports 4 Sikkim districts in 2021-22, so Pakyong and Soreng (created in 2021) don't need lineage rows yet.
 
-**Note:** the copies of `national_all_years_merged.csv` at the repo root and in `clean_dataset/` are not updated by the pipeline. They now lack the Sikkim rows.
+**Note:** the stale copies of `national_all_years_merged.csv` (repo root, `clean_dataset/`, `Dashboard_App/`), which lacked the Sikkim rows, were removed on 30 Nov 2026. The dashboard now reads `data/processed/national_all_years_merged.csv`.

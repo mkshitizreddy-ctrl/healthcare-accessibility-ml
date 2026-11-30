@@ -77,7 +77,7 @@ Caution: the D-HAI weights all five rates equally after min-max scaling, so part
 
 ## Q4. Robustness: do the results hold under other thresholds and population data?
 
-**Answer: yes.** Ranking quality is stable everywhere (ROC-AUC 0.980–0.994). F1 moves only where the label itself changes.
+**Answer: yes, within the limits noted below.** Ranking quality is stable everywhere (ROC-AUC 0.980–0.994). F1 moves only where the label itself changes.
 
 | Check | Variant | RF F1 | ROC-AUC | Source |
 |---|---|---|---|---|
@@ -86,7 +86,11 @@ Caution: the D-HAI weights all five rates equally after min-max scaling, so part
 | Population | Census 2011 vs Harvard 2020, all 601 units | 0.941 vs 0.915 | 0.992 vs 0.990 | `population_sensitivity/` |
 | Population | same, 573 plausible units | 0.932 vs 0.927 | 0.992 vs 0.990 | `population_sensitivity/` |
 
-The 2020 population lowers F1 for all units (0.941 → 0.915), but almost all of that gap disappears on the 573 units whose 2020 estimate is plausible (0.932 vs 0.927). So the drop comes from the 2020 source's boundary misallocation, not from the choice of denominator itself.
+The 2020 population lowers F1 for all units (0.941 → 0.915), but most of that gap disappears on the 573 units whose 2020 estimate is plausible (0.932 vs 0.927). The drop is therefore *associated with* the 34 implausible mappings. This comparison does not prove they cause it, because the two samples also differ in which units they contain.
+
+Two limits on how far this result goes:
+- The 2020 population is applied retrospectively to all years, including training, so this is a sensitivity analysis of the denominator, not a realistic forecasting setup.
+- Ranking quality (ROC-AUC about 0.99) does not change in any variant, so the main conclusions do not depend on the population source.
 
 ---
 
@@ -107,6 +111,6 @@ Gradient boosting costs about 4× the logistic regression search, yet its test R
 ## How to reproduce
 
 ```
-conda run -n ai_env python scripts/train_advanced_models.py   # ~3 min
-conda run -n ai_env python scripts/significance_tests.py      # ~1 min
+conda run -n ai_env python src/train_advanced_models.py   # ~3 min
+conda run -n ai_env python src/significance_tests.py      # ~1 min
 ```

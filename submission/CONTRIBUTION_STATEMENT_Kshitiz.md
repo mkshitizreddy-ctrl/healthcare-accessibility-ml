@@ -29,22 +29,22 @@ _Percentages to be agreed by all three members before submission._
 ### 2.2 Data extraction from the government PDFs
 - Extracted the district tables for every state and UT across all three years from scanned and OCR'd PDFs. This started with a 5-state pilot (629 rows, 16 Sep) and grew to the full national table (27 Sep).
 - Checked each state's extracted rows against the report's own "Total Districts" line. In doing so I found and fixed fused rows, wrapped names, duplicated page blocks, two missing Telangana values and one Dadra & Nagar Haveli typo (§9).
-- Wrote `scripts/audit_rhs_totals.py`, which reads every "Total Districts" line from the PDFs and reconciles it automatically with the dataset. The audit found that **Sikkim was missing in all three years**. I transcribed and added it, and all multi-district state-years now reconcile (§14).
+- Wrote `src/audit_rhs_totals.py`, which reads every "Total Districts" line from the PDFs and reconciles it automatically with the dataset. The audit found that **Sikkim was missing in all three years**. I transcribed and added it, and all multi-district state-years now reconcile (§14).
 
 ### 2.3 Integration pipeline
-- Wrote `scripts/merge_pipeline.py` (RHS → LGD → Census 2011). It joins on LGD/Census codes rather than names, uses an explicit reviewed crosswalk (206 rows), and writes non-exact matches to review files.
+- Wrote `src/merge_pipeline.py` (RHS → LGD → Census 2011). It joins on LGD/Census codes rather than names, uses an explicit reviewed crosswalk (206 rows), and writes non-exact matches to review files.
 - **Disabled automatic fuzzy matching** after finding silent wrong matches (Faizabad → Firozabad, Sant Ravidas Nagar → Sant Kabir Nagar, Kamrup M/R collision). Fuzzy candidates are now recorded for review only (§3).
-- Result: `processed/national_all_years_merged.csv`, with **2,178 district-year rows** (1,965 exact, 206 crosswalk, 0 fuzzy, 7 deliberately unmatched).
+- Result: `data/processed/national_all_years_merged.csv`, with **2,178 district-year rows** (1,965 exact, 206 crosswalk, 0 fuzzy, 7 deliberately unmatched).
 
 ### 2.4 Fixing the population denominator (key data decision)
 - Found that the 263 rows without population were not missing at random. They were districts created after 2011, and their parent districts were also biased, because post-split facility counts were being divided by the undivided 2011 population. For example, Adilabad showed 4.6 sub-centres per 100k instead of 16.6.
-- Designed and wrote `scripts/reaggregate_2011_units.py`. It builds `raw/lineage/district_lineage.csv` (child → Census-2011 parent), merges linked districts into stable **Census-2011 boundary units** with union-find, and asserts that national facility totals are conserved.
-- Result: **618 units × 3 years = 1,854 unit-years with 100% population coverage**, plus **1,236 t → t+1 pairs** (`processed/national_t_to_tplus1_2011units.csv`). These are the modelling inputs.
+- Designed and wrote `src/reaggregate_2011_units.py`. It builds `data/raw/lineage/district_lineage.csv` (child → Census-2011 parent), merges linked districts into stable **Census-2011 boundary units** with union-find, and asserts that national facility totals are conserved.
+- Result: **618 units × 3 years = 1,854 unit-years with 100% population coverage**, plus **1,236 t → t+1 pairs** (`data/processed/national_t_to_tplus1_2011units.csv`). These are the modelling inputs.
 - Verified the medium-confidence lineage rows against LGD village-code blocks. This corrected Jangoan's parent to Warangal only (§11).
 
 ### 2.5 Data-quality flags and the alternative denominator
 - Added `is_urban_unit` (10 metro units, where RHS rural counts are near zero by definition), `known_anomaly` (8 unit-years, including a Jharkhand 2020-21 error that I traced to the official report itself) and `rows_below_max`. Rows are flagged, not dropped (§10, §12).
-- Mapped the Harvard Dataverse 2020 modelled district population to the 618 units (`scripts/add_population_2020.py`, 734 of 736 districts mapped). I also flagged 34 units with implausible growth (`pop2020_plausible`). The team used this file for the population-robustness experiment (§13).
+- Mapped the Harvard Dataverse 2020 modelled district population to the 618 units (`src/add_population_2020.py`, 734 of 736 districts mapped). I also flagged 34 units with implausible growth (`pop2020_plausible`). The team used this file for the population-robustness experiment (§13).
 
 ### 2.6 Documentation and reproducibility
 - Wrote `DATA_SOURCES.md` (source catalogue, join method, crosswalk decisions, limitations and anomalies, §1–14), `DATA_DICTIONARY.md`, and the data-pipeline and reproduction sections of `README.md`. These include RHS PDF checksums and download instructions, because the PDFs are not committed.
@@ -55,8 +55,8 @@ _Percentages to be agreed by all three members before submission._
 - Git history: 37 of 48 commits on `main`, including 9 PR merges.
 
 ### 2.8 Modelling additions (30 Nov)
-- Added gradient boosting and an MLP with the same grid-search and CV protocol, and reported CV mean ± std for all five models (`scripts/train_advanced_models.py`).
-- Added exact McNemar tests and paired bootstrap confidence intervals for every model against the persistence baseline (`scripts/significance_tests.py`). This showed that the earlier ranking advantage came from scoring persistence with a 0/1 label.
+- Added gradient boosting and an MLP with the same grid-search and CV protocol, and reported CV mean ± std for all five models (`src/train_advanced_models.py`).
+- Added exact McNemar tests and paired bootstrap confidence intervals for every model against the persistence baseline (`src/significance_tests.py`). This showed that the earlier ranking advantage came from scoring persistence with a 0/1 label.
 
 ## 3. My understanding of the rest of the project
 

@@ -1,6 +1,6 @@
 # Data Dictionary
 
-Column reference for the data-pipeline outputs in `processed/`. For methods and how these files were built, see `DATA_SOURCES.md`: §9 covers the district merge, §11 the 2011 units, §12 the flags, §13 the 2020 population and §14 the audit.
+Column reference for the data-pipeline outputs in `data/processed/`. For methods and how these files were built, see `DATA_SOURCES.md`: §9 covers the district merge, §11 the 2011 units, §12 the flags, §13 the 2020 population and §14 the audit.
 
 **Conventions**
 
@@ -10,11 +10,11 @@ Column reference for the data-pipeline outputs in `processed/`. For methods and 
 - **Unit:** a Census-2011 boundary unit, either one 2011 district or a cluster of 2011 districts linked by a later split. A unit's ID is `U` + the lowest member Census-2011 district code, zero-padded to 3 digits.
 - **Booleans:** `True` / `False`.
 
-Downstream modelling files (`processed/national_dhai_results.csv`, `processed/national_temporal_ml_dataset.csv`, `results/`) are owned by the modelling stage. They are documented in `processed/national_dhai_metadata.json` and the README.
+Downstream modelling files (`data/processed/national_dhai_results.csv`, `data/processed/national_temporal_ml_dataset.csv`, `results/`) are owned by the modelling stage. They are documented in `data/processed/national_dhai_metadata.json` and the README.
 
 ---
 
-## 1. `processed/national_all_years_2011units.csv`: modelling panel
+## 1. `data/processed/national_all_years_2011units.csv`: modelling panel
 
 1,854 rows = 618 units × 3 years. One row per (`unit_id`, `year`); the panel is balanced.
 
@@ -43,10 +43,10 @@ Downstream modelling files (`processed/national_dhai_results.csv`, `processed/na
 | `chcs_per_100k` | float | `chcs / population × 1e5`. |
 | `sub_divisional_hospital_per_100k` | float | `sub_divisional_hospital / population × 1e5`. |
 | `district_hospital_per_100k` | float | `district_hospital / population × 1e5`. |
-| `anomaly_reason` | str | Reason text from `raw/known_anomalies.csv`; empty if none. |
+| `anomaly_reason` | str | Reason text from `data/raw/known_anomalies.csv`; empty if none. |
 | `known_anomaly` | bool | `True` for 8 unit-years with documented source anomalies: 7 Jharkhand units in 2020-21 and Tuensang in 2019-20. |
 
-## 2. `processed/national_t_to_tplus1_2011units.csv`: temporal pairs
+## 2. `data/processed/national_t_to_tplus1_2011units.csv`: temporal pairs
 
 1,236 rows = 618 units × 2 transitions (2019-20 → 2020-21 and 2020-21 → 2021-22). Suffix `_t` means year *t*; suffix `_tp1` means year *t+1*.
 
@@ -63,7 +63,7 @@ Downstream modelling files (`processed/national_dhai_results.csv`, `processed/na
 
 Per-100k rates are not stored here. Compute them as `count / population × 1e5`.
 
-## 3. `processed/unit_population_2020.csv`: alternative denominator (sensitivity only)
+## 3. `data/processed/unit_population_2020.csv`: alternative denominator (sensitivity only)
 
 618 rows, one per unit.
 
@@ -76,7 +76,7 @@ Per-100k rates are not stored here. Compute them as `count / population × 1e5`.
 | `growth_2011_2020` | float | `population_2020 / population_2011`. The national median is about 1.14. |
 | `pop2020_plausible` | bool | `True` if growth is in [0.90, 1.50]. 34 units are `False`, most likely because the source's boundary files assigned population to the wrong district. |
 
-## 4. `processed/unit_membership.csv`: unit → 2011 districts
+## 4. `data/processed/unit_membership.csv`: unit → 2011 districts
 
 640 rows, one per Census-2011 district in the panel.
 
@@ -87,7 +87,7 @@ Per-100k rates are not stored here. Compute them as `count / population × 1e5`.
 | `census_name` | str | Census-2011 district name. |
 | `pop2011` | int | Census-2011 district population. |
 
-## 5. `processed/national_all_years_merged.csv`: district-level source table
+## 5. `data/processed/national_all_years_merged.csv`: district-level source table
 
 2,178 rows, one per RHS district row per year. Districts are in **current (post-2011) boundaries**. This is the input to the unit re-aggregation; use §1 for modelling.
 
@@ -106,7 +106,7 @@ Per-100k rates are not stored here. Compute them as `count / population × 1e5`.
 
 | File | Description |
 |---|---|
-| `raw/lineage/district_lineage.csv` | Post-2011 child district → Census-2011 parent code(s), with confidence and notes. |
-| `raw/known_anomalies.csv` | `census2011_code, year, reason` for documented source anomalies. |
-| `raw/population/harvard2020_name_crosswalk.csv` | Harvard 2020 district name → LGD name (spellings and renamings). |
-| `raw/rhs/RHS_*.pdf` | Source reports. Not in git; see the README for source and MD5 checksums. |
+| `data/raw/lineage/district_lineage.csv` | Post-2011 child district → Census-2011 parent code(s), with confidence and notes. |
+| `data/raw/known_anomalies.csv` | `census2011_code, year, reason` for documented source anomalies. |
+| `data/raw/population/harvard2020_name_crosswalk.csv` | Harvard 2020 district name → LGD name (spellings and renamings). |
+| `data/raw/rhs/RHS_*.pdf` | Source reports. Not in git; see the README for source and MD5 checksums. |

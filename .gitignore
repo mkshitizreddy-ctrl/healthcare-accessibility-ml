@@ -10,7 +10,7 @@ __pycache__/
 venv/
 .env
 
-# Large raw files (keep raw/ tracked via README pointers instead if too big for git)
+# Large raw files (keep data/raw/ tracked via README pointers instead if too big for git)
 *.pdf
 *.xlsx
 
@@ -22,11 +22,11 @@ venv/
 *.zip
 docs_diff.txt
 DATA_SOURCES.pre_*.md
-scripts/crosswalk_test/
-scripts/merge_pipeline.*.py
-processed/*.pre_*.csv
-processed/*baseline*.csv
-processed/*test*.csv
-processed/*candidate*.csv
-processed/*final_review*.csv
-scripts/add_reviewed_crosswalk.py
+src/crosswalk_test/
+src/merge_pipeline.*.py
+data/processed/*.pre_*.csv
+data/processed/*baseline*.csv
+data/processed/*test*.csv
+data/processed/*candidate*.csv
+data/processed/*final_review*.csv
+src/add_reviewed_crosswalk.py
