@@ -125,7 +125,7 @@ Check them with `certutil -hashfile <file> MD5` on Windows or `md5sum <file>` on
 ## Folder structure
 
 ```
-README.md  requirements.txt  report.pdf (to be added)
+README.md  requirements.txt  report.pdf
 data/raw/          untouched source files
 data/processed/    cleaned, merged and modelling tables
 src/               all pipeline, modelling and evaluation scripts
